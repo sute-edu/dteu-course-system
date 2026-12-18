@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ІАС «ДТЕУ: Відкритий шлях» — Державний торговельно-економічний університет</title>
+
+  <!-- Шрифт Roboto (400, 500, 700) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" />
+
+  <!-- Іконографіка FontAwesome 6 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+
+  <!-- Локальні стилі ядра (Крок 0) -->
+  <link rel="stylesheet" href="css/design-system.css" />
+  <link rel="stylesheet" href="css/id-card.css" />
+  <link rel="stylesheet" href="css/print-dstu.css" />
+
+  <!-- CDN-бібліотеки: Supabase, JsBarcode, html2canvas, jsPDF, QRCode.js -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <style>
+    /* Додаткові локальні стилі оболонки SPA (узгоджені з design-system.css) */
+    @keyframes statusPulse {
+      0% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.25); opacity: 0.7; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .status-dot-pulse {
+      animation: statusPulse 2s infinite;
+    }
+
+    .sidebar-store-buttons {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      width: 100%;
+    }
+    .store-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: 3px;
+      background-color: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: #FFFFFF;
+      font-size: 11px;
+      font-weight: 600;
+      text-decoration: none;
+      transition: background-color 0.2s ease;
+    }
+    .store-btn:hover {
+      background-color: rgba(255, 255, 255, 0.25);
+      color: #FFFFFF;
+      text-decoration: none;
+    }
+    .app-wrapper.sidebar-collapsed .sidebar-store-buttons {
+      display: none;
+    }
+
+    .header-emblem {
+      height: 28px;
+      width: auto;
+      flex-shrink: 0;
+    }
+    .profile-dropdown {
+      position: relative;
+    }
+    .profile-menu {
+      position: absolute;
+      top: calc(100% + 6px);
+      right: 0;
+      width: 260px;
+      background: #FFFFFF;
+      border: 1px solid #D2D6DE;
+      border-top: 3px solid #3C8DBC;
+      border-radius: 3px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+      padding: 12px;
+      z-index: 1500;
+      display: none;
+    }
+    .profile-menu.open {
+      display: block;
+    }
+
+    /* Картки-лічильники Дашборду Сектору */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+    .kpi-card {
+      background: #FFFFFF;
+      border: 1px solid #D2D6DE;
+      border-top: 3px solid #3C8DBC;
+      border-radius: 3px;
+      padding: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 1px 1px rgba(0, 0, 0, 0.06);
+    }
+    .kpi-card.kpi-success { border-top-color: #00A65A; }
+    .kpi-card.kpi-warning { border-top-color: #F39C12; }
+    .kpi-card.kpi-danger  { border-top-color: #DD4B39; }
+    .kpi-card.kpi-sidebar { border-top-color: #4E73DF; }
+    .kpi-value {
+      font-size: 24px;
+      font-weight: 700;
+      color: #2C3E50;
+      line-height: 1.1;
+      margin-bottom: 4px;
+    }
+    .kpi-label {
+      font-size: 12px;
+      color: #666666;
+      font-weight: 500;
+    }
+    .kpi-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background-color: #F4F6F9;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      color: #3C8DBC;
+      flex-shrink: 0;
+    }
+    .kpi-success .kpi-icon { color: #00A65A; background: rgba(0, 166, 90, 0.1); }
+    .kpi-warning .kpi-icon { color: #F39C12; background: rgba(243, 156, 18, 0.1); }
+    .kpi-danger  .kpi-icon { color: #DD4B39; background: rgba(221, 75, 57, 0.1); }
+    .kpi-sidebar .kpi-icon { color: #4E73DF; background: rgba(78, 115, 223, 0.1); }
+
+    .nav-caret {
+      margin-left: auto;
+      font-size: 11px;
+      transition: transform 0.2s ease;
+    }
+    .sidebar-item.open > a .nav-caret {
+      transform: rotate(90deg);
+    }
+  </style>
+</head>
+<body>
+  <div class="app-wrapper" id="app-wrapper">
+    <!-- ====================================================================
+         ЛІВИЙ ФІКСОВАНИЙ САЙДБАР (240px, #4E73DF)
+         ==================================================================== -->
+    <aside class="main-sidebar" id="main-sidebar" aria-label="Головна навігація">
+      <!-- Верхній бренд-блок із білим монохромним гербом ДТЕУ -->
+      <a href="#dashboard" class="sidebar-brand" data-route="dashboard">
+        <img
+          src="assets/emblem-dteu.png"
+          alt="Герб ДТЕУ"
+          style="filter: brightness(0) invert(1);"
+          onerror="this.style.display='none'; document.getElementById('fallback-emblem-sidebar').style.display='block';"
+        />
+        <svg
+          id="fallback-emblem-sidebar"
+          style="display: none; height: 34px; width: 34px; flex-shrink: 0;"
+          viewBox="0 0 64 64"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          aria-hidden="true"
+        >
+          <path d="M32 4L10 12v18c0 14.5 9.4 26.8 22 30 12.6-3.2 22-15.5 22-30V12L32 4z" stroke="#FFFFFF" stroke-width="3" fill="rgba(255,255,255,0.12)"/>
+          <path d="M32 16v28M22 24h20M26 36h12" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+        </svg>
+        <span class="sidebar-brand-text">ІАС «ДТЕУ: ВІДКРИТИЙ ШЛЯХ»</span>
+      </a>
+
+      <!-- Навігаційне меню -->
+      <ul class="sidebar-nav" id="sidebar-nav">
+        <li class="sidebar-item active" data-route-group="dashboard">
+          <a href="#dashboard" data-route="dashboard">
+            <span class="nav-icon"><i class="fa-solid fa-gauge-high"></i></span>
+            <span class="nav-label">ГОЛОВНА</span>
+          </a>
+        </li>
+
+        <li class="sidebar-divider"></li>
+        <li class="sidebar-group-header">СЕРВІСИ</li>
+
+        <!-- ПІДСИСТЕМА 1 -->
+        <li class="sidebar-item has-submenu" data-route-group="m1">
+          <a href="javascript:void(0)" class="submenu-toggle">
+            <span class="nav-icon"><i class="fa-solid fa-users-gear"></i></span>
+            <span class="nav-label">1. КАДРОВИЙ ОБЛІК</span>
+            <i class="fa-solid fa-chevron-right nav-caret"></i>
+          </a>
+          <ul class="sidebar-submenu">
+            <li><a href="#m1-1" data-route="m1-1">Реєстр кураторів та перепустки (Модуль 1.1)</a></li>
+            <li><a href="#m1-2" data-route="m1-2">Табель-графік навантаження 1С (Модуль 1.2)</a></li>
+          </ul>
+        </li>
+
+        <!-- ПІДСИСТЕМА 2 -->
+        <li class="sidebar-item has-submenu" data-route-group="m2">
+          <a href="javascript:void(0)" class="submenu-toggle">
+            <span class="nav-icon"><i class="fa-solid fa-file-signature"></i></span>
+            <span class="nav-label">2. ПРИЙМАЛЬНА КОМІСІЯ</span>
+            <i class="fa-solid fa-chevron-right nav-caret"></i>
+          </a>
+          <ul class="sidebar-submenu">
+            <li><a href="#m2-1" data-route="m2-1">База заяв вступників до 15.01.2027 (Модуль 2.1)</a></li>
+            <li><a href="#m2-2" data-route="m2-2">Верифікація пільг та гуртожитку (Модуль 2.2)</a></li>
+            <li><a href="#m2-3" data-route="m2-3">Звітність та трансфер у контингент (Модуль 2.3)</a></li>
+          </ul>
+        </li>
+
+        <!-- ПІДСИСТЕМА 3 -->
+        <li class="sidebar-item has-submenu" data-route-group="m3">
+          <a href="javascript:void(0)" class="submenu-toggle">
+            <span class="nav-icon"><i class="fa-solid fa-id-card"></i></span>
+            <span class="nav-label">3. КОНТИНГЕНТ ТА КВИТКИ</span>
+            <i class="fa-solid fa-chevron-right nav-caret"></i>
+          </a>
+          <ul class="sidebar-submenu">
+            <li><a href="#m3-1" data-route="m3-1">Конструктор навчальних груп (Модуль 3.1)</a></li>
+            <li><a href="#m3-2" data-route="m3-2">Особові справи слухачів (Модуль 3.2)</a></li>
+            <li><a href="#m3-3" data-route="m3-3">Академічні довідки МОН (Модуль 3.3)</a></li>
+            <li><a href="#m3-4" data-route="m3-4">Державні гранти до 3 000 грн (Модуль 3.4)</a></li>
+            <li><a href="#m3-5" data-route="m3-5">Генератор студентських квитків (Модуль 3.5)</a></li>
+          </ul>
+        </li>
+
+        <!-- ПІДСИСТЕМА 4 -->
+        <li class="sidebar-item has-submenu" data-route-group="m4">
+          <a href="javascript:void(0)" class="submenu-toggle">
+            <span class="nav-icon"><i class="fa-solid fa-book-open-reader"></i></span>
+            <span class="nav-label">4. НАВЧАЛЬНІ ПЛАНИ ТА СДО</span>
+            <i class="fa-solid fa-chevron-right nav-caret"></i>
+          </a>
+          <ul class="sidebar-submenu">
+            <li><a href="#m4-1" data-route="m4-1">Дисципліни та НП 0 курсу (Модуль 4.1)</a></li>
+            <li><a href="#m4-2" data-route="m4-2">Індивідуальні плани (ІНП) та СДО (Модуль 4.2)</a></li>
+            <li><a href="#m4-3" data-route="m4-3">Розклад занять та кураторських годин (Модуль 4.3)</a></li>
+          </ul>
+        </li>
+
+        <!-- ПІДСИСТЕМА 5 -->
+        <li class="sidebar-item has-submenu" data-route-group="m5">
+          <a href="javascript:void(0)" class="submenu-toggle">
+            <span class="nav-icon"><i class="fa-solid fa-clipboard-list"></i></span>
+            <span class="nav-label">5. ЖУРНАЛ, МОНІТОРИНГ, СЕД</span>
+            <i class="fa-solid fa-chevron-right nav-caret"></i>
+          </a>
+          <ul class="sidebar-submenu">
+            <li><a href="#m5-1" data-route="m5-1">Електронний журнал та відвідуваність (Модуль 5.1)</a></li>
+            <li><a href="#m5-2" data-route="m5-2">Контроль тестів та академборгів (Модуль 5.2)</a></li>
+            <li><a href="#m5-3" data-route="m5-3">Кураторські години та Акти ДСТУ (Модуль 5.3)</a></li>
+            <li><a href="#m5-4" data-route="m5-4">Канцелярія Сектору — СЕД Outlook (Модуль 5.4)</a></li>
+          </ul>
+        </li>
+
+        <!-- ПІДСИСТЕМА 6 -->
+        <li class="sidebar-item has-submenu" data-route-group="m6">
+          <a href="javascript:void(0)" class="submenu-toggle">
+            <span class="nav-icon"><i class="fa-solid fa-graduation-cap"></i></span>
+            <span class="nav-label">6. ПІДСУМКОВА АТЕСТАЦІЯ</span>
+            <i class="fa-solid fa-chevron-right nav-caret"></i>
+          </a>
+          <ul class="sidebar-submenu">
+            <li><a href="#m6-1" data-route="m6-1">Організація сесії НМТ (Модуль 6.1)</a></li>
+            <li><a href="#m6-2" data-route="m6-2">Екзаменаційні відомості та оцінки (Модулі 6.2–6.3)</a></li>
+          </ul>
+        </li>
+
+        <li class="sidebar-divider"></li>
+        <li class="sidebar-group-header">МОБІЛЬНИЙ РОЗКЛАД</li>
+      </ul>
+
+      <!-- Нижній блок сайдбара: кнопки застосунків, живий годинник та кнопка згортання -->
+      <div class="sidebar-footer">
+        <div class="sidebar-store-buttons">
+          <a href="https://play.google.com" target="_blank" rel="noopener" class="store-btn">
+            <i class="fa-brands fa-google-play"></i> Google Play
+          </a>
+          <a href="https://www.apple.com/app-store/" target="_blank" rel="noopener" class="store-btn">
+            <i class="fa-brands fa-apple"></i> App Store
+          </a>
+        </div>
+
+        <div class="sidebar-clock" id="sidebar-live-clock">
+          18 ГРУДНЯ 2026 Р. О 20:00:00 GMT+2
+        </div>
+
+        <button type="button" class="btn-sidebar-toggle" id="btn-sidebar-collapse" title="Згорнути / розгорнути меню" aria-label="Згорнути меню">
+          <i class="fa-solid fa-chevron-left"></i>
+        </button>
+      </div>
+    </aside>
+
+    <!-- ====================================================================
+         ОСНОВНА ПРАВА ОБЛАСТЬ (Топ-хедер + Контент + Футер)
+         ==================================================================== -->
+    <div class="main-area">
+      <!-- Верхній білий хедер (52px) -->
+      <header class="main-header">
+        <div class="header-left">
+          <button type="button" class="btn-hamburger" id="btn-hamburger" aria-label="Перемкнути меню">
+            <i class="fa-solid fa-bars"></i>
+          </button>
+
+          <img
+            src="assets/emblem-dteu.png"
+            alt="ДТЕУ"
+            class="header-emblem"
+            onerror="this.style.display='none'; document.getElementById('fallback-emblem-header').style.display='block';"
+          />
+          <svg
+            id="fallback-emblem-header"
+            style="display: none; height: 28px; width: 28px; flex-shrink: 0;"
+            viewBox="0 0 64 64"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            aria-hidden="true"
+          >
+            <path d="M32 4L10 12v18c0 14.5 9.4 26.8 22 30 12.6-3.2 22-15.5 22-30V12L32 4z" stroke="#2C3E50" stroke-width="3.5" fill="#ECF0F5"/>
+            <path d="M32 16v28M22 24h20M26 36h12" stroke="#4E73DF" stroke-width="3.5" stroke-linecap="round"/>
+          </svg>
+
+          <div class="header-university-title">
+            Державний торговельно-економічний університет
+          </div>
+        </div>
+
+        <div class="header-right">
+          <!-- Індикатор підключення до Supabase -->
+          <div class="status-feedback" id="db-status-indicator" title="Статус підключення до Supabase" style="cursor: pointer;" onclick="window.checkSupabaseConnection()">
+            <span class="status-dot status-dot-pulse" id="db-status-dot"></span>
+            <span id="db-status-text">Зворотній зв'язок</span>
+          </div>
+
+          <!-- Перемикач мови -->
+          <select class="header-lang-select" id="header-lang-select" aria-label="Вибір мови">
+            <option value="uk" selected>Українська</option>
+            <option value="en">English</option>
+          </select>
+
+          <!-- Випадаюче меню профілю та перемикання ролі -->
+          <div class="profile-dropdown">
+            <div class="header-profile" id="profile-toggle-btn">
+              <i class="fa-regular fa-circle-user" style="font-size: 17px; color: #4E73DF;"></i>
+              <div style="line-height: 1.15;">
+                <div id="header-user-name" style="font-size: 12.5px;">Ісіков Я. А.</div>
+                <div id="header-user-role" style="font-size: 10.5px; font-weight: 500; color: #666;">Старший студент-куратор</div>
+              </div>
+              <i class="fa-solid fa-caret-down" style="font-size: 11px; color: #888;"></i>
+            </div>
+
+            <div class="profile-menu" id="profile-menu">
+              <div style="margin-bottom: 8px; font-size: 12px; color: #666;">
+                Активна роль у системі (RBAC):
+              </div>
+              <select id="header-role-select" class="form-control" style="width: 100%; margin-bottom: 10px;">
+                <option value="senior_curator">Старший студент-куратор</option>
+                <option value="head_sector">Завідувач Сектору / ПВ</option>
+                <option value="line_curator">Лінійний куратор</option>
+                <option value="teacher">Викладач</option>
+                <option value="student">Слухач 0 курсу</option>
+              </select>
+              <button type="button" class="btn btn-default btn-sm" style="width: 100%;" onclick="window.checkSupabaseConnection()">
+                <i class="fa-solid fa-rotate"></i> Перевірити з'єднання з БД
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Робоча область (#ECF0F5) -->
+      <main class="content-wrapper">
+        <!-- Хлібні крихти (динамічно оновлюються роутером) -->
+        <nav class="breadcrumbs-bar" id="breadcrumbs-bar" aria-label="Хлібні крихти">
+          <a href="#dashboard" data-route="dashboard"><i class="fa-solid fa-house"></i> Головна</a>
+          <span class="sep">/</span>
+          <span class="current">Дашборд Сектору</span>
+        </nav>
+
+        <!-- Контейнер активного модуля -->
+        <section id="module-viewport"></section>
+      </main>
+
+      <!-- Футер -->
+      <footer class="main-footer">
+        © 2026–2027 Державний торговельно-економічний університет | Сектор студентського кураторства «Відкритий шлях до вищої освіти»
+      </footer>
+    </div>
+  </div>
+
+  <!-- Контейнер спливаючих сповіщень (Toast) -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- Контейнер для модальних вікон -->
+  <div id="modal-root"></div>
+
+  <!-- ====================================================================
+       ЛОКАЛЬНІ СКРИПТИ ЯДРА ТА МОДУЛІВ
+       ==================================================================== -->
+  <script src="js/ux-core.js"></script>
+  <script src="js/supabase-client.js"></script>
+  <script src="js/doc-generators.js"></script>
+
+  <!-- Підключення модулів Підсистем 1–6 -->
+  <script src="js/modules/m1-curators.js"></script>
+  <script src="js/modules/m2-admissions.js"></script>
+  <script src="js/modules/m3-contingent.js"></script>
+  <script src="js/modules/m4-curriculum.js"></script>
+  <script src="js/modules/m5-journal-sed.js"></script>
+  <script src="js/modules/m6-exams.js"></script>
+
+  <!-- ====================================================================
+       SPA-РОУТЕР ТА ІНІЦІАЛІЗАЦІЯ ОБОЛОНКИ
+       ==================================================================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      const ROUTES = {
+        dashboard: {
+          group: 'dashboard',
+          breadcrumbs: ['Головна', 'Дашборд Сектору'],
+          title: 'Дашборд Сектору «Відкритий шлях»'
+        },
+        'm1-1': { group: 'm1', breadcrumbs: ['Головна', 'Підсистема 1', 'Реєстр кураторів та перепустки (Модуль 1.1)'], handler: 'M1Curators.renderRegistry' },
+        'm1-2': { group: 'm1', breadcrumbs: ['Головна', 'Підсистема 1', 'Табель-графік навантаження 1С (Модуль 1.2)'], handler: 'M1Curators.renderSchedule1C' },
+        'm2-1': { group: 'm2', breadcrumbs: ['Головна', 'Підсистема 2', 'База заяв вступників до 15.01.2027 (Модуль 2.1)'], handler: 'M2Admissions.renderApplications' },
+        'm2-2': { group: 'm2', breadcrumbs: ['Головна', 'Підсистема 2', 'Верифікація пільг та гуртожитку (Модуль 2.2)'], handler: 'M2Admissions.renderPrivileges' },
+        'm2-3': { group: 'm2', breadcrumbs: ['Головна', 'Підсистема 2', 'Звітність та трансфер у контингент (Модуль 2.3)'], handler: 'M2Admissions.renderTransfer' },
+        'm3-1': { group: 'm3', breadcrumbs: ['Головна', 'Підсистема 3', 'Конструктор навчальних груп (Модуль 3.1)'], handler: 'M3Contingent.renderGroups' },
+        'm3-2': { group: 'm3', breadcrumbs: ['Головна', 'Підсистема 3', 'Особові справи слухачів (Модуль 3.2)'], handler: 'M3Contingent.renderPersonalFiles' },
+        'm3-3': { group: 'm3', breadcrumbs: ['Головна', 'Підсистема 3', 'Академічні довідки МОН (Модуль 3.3)'], handler: 'M3Contingent.renderCertificates' },
+        'm3-4': { group: 'm3', breadcrumbs: ['Головна', 'Підсистема 3', 'Державні гранти до 3 000 грн (Модуль 3.4)'], handler: 'M3Contingent.renderGrants' },
+        'm3-5': { group: 'm3', breadcrumbs: ['Головна', 'Підсистема 3', 'Генератор студентських квитків (Модуль 3.5)'], handler: 'M3Contingent.renderIdCards' },
+        'm4-1': { group: 'm4', breadcrumbs: ['Головна', 'Підсистема 4', 'Дисципліни та НП 0 курсу (Модуль 4.1)'], handler: 'M4Curriculum.renderPlans' },
+        'm4-2': { group: 'm4', breadcrumbs: ['Головна', 'Підсистема 4', 'Індивідуальні плани (ІНП) та СДО (Модуль 4.2)'], handler: 'M4Curriculum.renderLms' },
+        'm4-3': { group: 'm4', breadcrumbs: ['Головна', 'Підсистема 4', 'Розклад занять та кураторських годин (Модуль 4.3)'], handler: 'M4Curriculum.renderTimetable' },
+        'm5-1': { group: 'm5', breadcrumbs: ['Головна', 'Підсистема 5', 'Електронний журнал та відвідуваність (Модуль 5.1)'], handler: 'M5JournalSed.renderJournal' },
+        'm5-2': { group: 'm5', breadcrumbs: ['Головна', 'Підсистема 5', 'Контроль тестів та академборгів (Модуль 5.2)'], handler: 'M5JournalSed.renderDebts' },
+        'm5-3': { group: 'm5', breadcrumbs: ['Головна', 'Підсистема 5', 'Кураторські години та Акти ДСТУ (Модуль 5.3)'], handler: 'M5JournalSed.renderActs' },
+        'm5-4': { group: 'm5', breadcrumbs: ['Головна', 'Підсистема 5', 'Канцелярія Сектору — СЕД Outlook (Модуль 5.4)'], handler: 'M5JournalSed.renderSed' },
+        'm6-1': { group: 'm6', breadcrumbs: ['Головна', 'Підсистема 6', 'Організація сесії НМТ (Модуль 6.1)'], handler: 'M6Exams.renderSessionSetup' },
+        'm6-2': { group: 'm6', breadcrumbs: ['Головна', 'Підсистема 6', 'Екзаменаційні відомості та оцінки (Модулі 6.2–6.3)'], handler: 'M6Exams.renderStatements' }
+      };
+
+      function renderBreadcrumbs(parts) {
+        const bar = document.getElementById('breadcrumbs-bar');
+        if (!bar) return;
+        bar.innerHTML = parts
+          .map((label, idx) => {
+            if (idx === 0) {
+              return `<a href="#dashboard" data-route="dashboard"><i class="fa-solid fa-house"></i> ${label}</a>`;
+            }
+            if (idx === parts.length - 1) {
+              return `<span class="sep">/</span><span class="current">${label}</span>`;
+            }
+            return `<span class="sep">/</span><span>${label}</span>`;
+          })
+          .join('');
+      }
+
+      function renderDashboard() {
+        const viewport = document.getElementById('module-viewport');
+        if (!viewport) return;
+        viewport.innerHTML = `
+          <div class="kpi-grid">
+            <div class="kpi-card kpi-sidebar">
+              <div>
+                <div class="kpi-value" id="kpi-applicants">148</div>
+                <div class="kpi-label">Вступників до 15.01.2027</div>
+              </div>
+              <div class="kpi-icon"><i class="fa-solid fa-user-plus"></i></div>
+            </div>
+            <div class="kpi-card">
+              <div>
+                <div class="kpi-value" id="kpi-groups">6</div>
+                <div class="kpi-label">Сформованих груп 0 курсу</div>
+              </div>
+              <div class="kpi-icon"><i class="fa-solid fa-people-group"></i></div>
+            </div>
+            <div class="kpi-card kpi-success">
+              <div>
+                <div class="kpi-value" id="kpi-grants">64</div>
+                <div class="kpi-label">Грантоотримувачів (до 3 000 грн)</div>
+              </div>
+              <div class="kpi-icon"><i class="fa-solid fa-hand-holding-dollar"></i></div>
+            </div>
+            <div class="kpi-card kpi-warning">
+              <div>
+                <div class="kpi-value" id="kpi-statements">12</div>
+                <div class="kpi-label">Активних екзаменаційних відомостей</div>
+              </div>
+              <div class="kpi-icon"><i class="fa-solid fa-file-pen"></i></div>
+            </div>
+            <div class="kpi-card kpi-danger">
+              <div>
+                <div class="kpi-value" id="kpi-sed-pending">5</div>
+                <div class="kpi-label">Документів у СЕД на підпис</div>
+              </div>
+              <div class="kpi-icon"><i class="fa-solid fa-envelope-open-text"></i></div>
+            </div>
+          </div>
+
+          <div class="box box-primary">
+            <div class="box-header">
+              <h3 class="box-title"><i class="fa-solid fa-bolt"></i> Швидкий доступ до ключових модулів Сектору</h3>
+            </div>
+            <div class="box-body" style="display: flex; flex-wrap: wrap; gap: 10px;">
+              <button type="button" class="btn btn-success" onclick="window.navigateTo('m1-1')">
+                <i class="fa-solid fa-user-tie"></i> Реєстр кураторів (1.1)
+              </button>
+              <button type="button" class="btn btn-warning" onclick="window.navigateTo('m1-2')">
+                <i class="fa-solid fa-table"></i> Табель-графік 1С (1.2)
+              </button>
+              <button type="button" class="btn btn-primary" onclick="window.navigateTo('m3-5')">
+                <i class="fa-solid fa-id-badge"></i> Генератор квитків (3.5)
+              </button>
+              <button type="button" class="btn btn-default" onclick="window.navigateTo('m5-4')">
+                <i class="fa-solid fa-folder-open"></i> Канцелярія СЕД (5.4)
+              </button>
+              <button type="button" class="btn btn-danger" onclick="window.navigateTo('m6-2')">
+                <i class="fa-solid fa-graduation-cap"></i> Відомості НМТ (6.2–6.3)
+              </button>
+            </div>
+          </div>
+        `;
+      }
+
+      function resolveHandler(path) {
+        if (!path) return null;
+        return path.split('.').reduce((acc, part) => (acc && acc[part] ? acc[part] : null), window);
+      }
+
+      function navigateTo(routeKey) {
+        const key = ROUTES[routeKey] ? routeKey : 'dashboard';
+        const meta = ROUTES[key];
+        window.location.hash = key;
+
+        renderBreadcrumbs(meta.breadcrumbs);
+
+        // Активний стан пунктів меню
+        document.querySelectorAll('.sidebar-item').forEach((item) => item.classList.remove('active'));
+        document.querySelectorAll('.sidebar-submenu li').forEach((li) => li.classList.remove('active'));
+
+        const activeGroup = document.querySelector(`.sidebar-item[data-route-group="${meta.group}"]`);
+        if (activeGroup) {
+          activeGroup.classList.add('active');
+          if (activeGroup.classList.contains('has-submenu')) {
+            activeGroup.classList.add('open');
+          }
+        }
+        const activeSubLink = document.querySelector(`.sidebar-submenu a[data-route="${key}"]`);
+        if (activeSubLink && activeSubLink.parentElement) {
+          activeSubLink.parentElement.classList.add('active');
+        }
+
+        const viewport = document.getElementById('module-viewport');
+        if (key === 'dashboard') {
+          renderDashboard();
+          return;
+        }
+
+        const handler = resolveHandler(meta.handler);
+        if (typeof handler === 'function') {
+          handler(viewport);
+        } else if (viewport) {
+          viewport.innerHTML = `
+            <div class="box box-primary">
+              <div class="box-header">
+                <h3 class="box-title">${meta.breadcrumbs[meta.breadcrumbs.length - 1]}</h3>
+              </div>
+              <div class="box-body">
+                <p style="margin: 0; color: #555;">
+                  Модуль підключено до маршрутизатора <code>#${key}</code>.
+                  Файл реалізації ще завантажується або буде додано на наступному кроці розробки.
+                </p>
+              </div>
+            </div>
+          `;
+        }
+      }
+
+      window.navigateTo = navigateTo;
+
+      document.addEventListener('DOMContentLoaded', () => {
+        // Живий годинник у нижній частині сайдбара
+        if (window.UXCore && typeof window.UXCore.startLiveClock === 'function') {
+          window.UXCore.startLiveClock('sidebar-live-clock');
+        }
+
+        // Згортання сайдбара (<) та кнопка гамбургер
+        const wrapper = document.getElementById('app-wrapper');
+        const btnCollapse = document.getElementById('btn-sidebar-collapse');
+        const btnHamburger = document.getElementById('btn-hamburger');
+
+        if (btnCollapse) {
+          btnCollapse.addEventListener('click', () => {
+            wrapper.classList.toggle('sidebar-collapsed');
+          });
+        }
+        if (btnHamburger) {
+          btnHamburger.addEventListener('click', () => {
+            if (window.innerWidth <= 768) {
+              wrapper.classList.toggle('sidebar-mobile-open');
+            } else {
+              wrapper.classList.toggle('sidebar-collapsed');
+            }
+          });
+        }
+
+        // Розгортання підменю
+        document.querySelectorAll('.submenu-toggle').forEach((toggle) => {
+          toggle.addEventListener('click', () => {
+            const parent = toggle.closest('.sidebar-item');
+            if (parent) parent.classList.toggle('open');
+          });
+        });
+
+        // Кліки по посиланнях роутера
+        document.body.addEventListener('click', (e) => {
+          const link = e.target.closest('[data-route]');
+          if (!link) return;
+          e.preventDefault();
+          const route = link.getAttribute('data-route');
+          navigateTo(route);
+          if (window.innerWidth <= 768) {
+            wrapper.classList.remove('sidebar-mobile-open');
+          }
+        });
+
+        // Випадаюче меню профілю та перемикання ролей
+        const profileBtn = document.getElementById('profile-toggle-btn');
+        const profileMenu = document.getElementById('profile-menu');
+        const roleSelect = document.getElementById('header-role-select');
+
+        if (profileBtn && profileMenu) {
+          profileBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            profileMenu.classList.toggle('open');
+          });
+          document.addEventListener('click', () => {
+            profileMenu.classList.remove('open');
+          });
+          profileMenu.addEventListener('click', (e) => e.stopPropagation());
+        }
+
+        if (roleSelect) {
+          roleSelect.addEventListener('change', (e) => {
+            if (typeof window.setCurrentRole === 'function') {
+              window.setCurrentRole(e.target.value);
+            }
+          });
+        }
+
+        // Початковий роут
+        const initialRoute = (window.location.hash || '#dashboard').replace('#', '');
+        navigateTo(initialRoute);
+      });
+    })();
+  </script>
+</body>
+</html>
