@@ -1,0 +1,1102 @@
+/* ==========================================================================
+ІАС «ДТЕУ: Відкритий шлях» — Дизайн-система та UI Kit (Крок 0)
+Архітектура: AdminLTE / Classic Academic SPA
+========================================================================== */
+
+:root {
+/* Сайдбар (Left Navigation Sidebar) */
+--sidebar-bg: #4E73DF;
+--sidebar-accent: #224ABE;
+--sidebar-width: 240px;
+--sidebar-collapsed-width: 64px;
+--sidebar-divider: rgba(255, 255, 255, 0.15);
+--sidebar-group-text: rgba(255, 255, 255, 0.65);
+
+/* Верхня панель та робоча область */
+--header-height: 52px;
+--header-bg: #FFFFFF;
+--header-border: #E2E8F0;
+--header-title-color: #2C3E50;
+--content-bg: #ECF0F5;
+--footer-text: #888888;
+
+/* Семантичні кольори (Corporate Academic Palette) */
+--primary-blue: #3C8DBC;
+--primary-blue-dark: #0073B7;
+--success-green: #00A65A;
+--warning-yellow: #F39C12;
+--danger-red: #DD4B39;
+--neutral-gray: #F4F4F4;
+--neutral-border: #DDDDDD;
+--box-border: #D2D6DE;
+--table-border: #E0E0E0;
+--table-hover: #F5F7FA;
+--disabled-bg: #EEEEEE;
+
+/* Типографіка */
+--font-family: 'Roboto', 'Open Sans', 'Helvetica Neue', Arial, sans-serif;
+--text-main: #444444;
+--text-heading: #333333;
+--text-muted: #777777;
+
+/* Заокруглення та тіні */
+--radius-sm: 3px;
+--radius-md: 4px;
+--shadow-box: 0 1px 1px rgba(0, 0, 0, 0.08);
+--shadow-toast: 0 4px 12px rgba(0, 0, 0, 0.15);
+--transition-fast: 0.2s ease;
+}
+
+/* ==========================================================================
+
+Глобальний скидання та типографіка
+========================================================================== */
+*, *::before, *::after {
+box-sizing: border-box;
+}
+
+html, body {
+margin: 0;
+padding: 0;
+height: 100%;
+font-family: var(--font-family);
+font-size: 13px;
+line-height: 1.45;
+color: var(--text-main);
+background-color: var(--content-bg);
+-webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, h5, h6 {
+margin-top: 0;
+color: var(--text-heading);
+font-weight: 500;
+}
+
+label {
+display: inline-block;
+font-size: 12px;
+font-weight: 700;
+color: var(--text-heading);
+margin-bottom: 4px;
+}
+
+a {
+color: var(--primary-blue);
+text-decoration: none;
+}
+
+a:hover {
+color: var(--primary-blue-dark);
+text-decoration: underline;
+}
+
+/* ==========================================================================
+2. Загальна сітка (Layout Wrapper)
+========================================================================== */
+.app-wrapper {
+display: flex;
+min-height: 100vh;
+width: 100%;
+position: relative;
+}
+
+/* Лівий сайдбар */
+.main-sidebar {
+width: var(--sidebar-width);
+background-color: var(--sidebar-bg);
+color: #FFFFFF;
+position: fixed;
+top: 0;
+left: 0;
+bottom: 0;
+z-index: 1030;
+display: flex;
+flex-direction: column;
+transition: width var(--transition-fast);
+overflow-x: hidden;
+overflow-y: auto;
+}
+
+.app-wrapper.sidebar-collapsed .main-sidebar {
+width: var(--sidebar-collapsed-width);
+}
+
+/* Блок герба ДТЕУ у верхній частині сайдбара */
+.sidebar-brand {
+height: var(--header-height);
+display: flex;
+align-items: center;
+justify-content: center;
+gap: 10px;
+padding: 8px 14px;
+border-bottom: 1px solid var(--sidebar-divider);
+text-decoration: none;
+color: #FFFFFF;
+}
+
+.sidebar-brand img,
+.sidebar-brand svg {
+height: 36px;
+width: auto;
+filter: brightness(0) invert(1);
+flex-shrink: 0;
+}
+
+.sidebar-brand-text {
+font-size: 13px;
+font-weight: 700;
+letter-spacing: 0.4px;
+text-transform: uppercase;
+white-space: nowrap;
+}
+
+.app-wrapper.sidebar-collapsed .sidebar-brand-text {
+display: none;
+}
+
+/* Навігаційне меню сайдбара */
+.sidebar-nav {
+list-style: none;
+margin: 0;
+padding: 8px 0;
+flex: 1;
+}
+
+.sidebar-divider {
+height: 1px;
+background-color: var(--sidebar-divider);
+margin: 8px 16px;
+}
+
+.sidebar-group-header {
+padding: 8px 16px 4px;
+font-size: 11px;
+font-weight: 700;
+text-transform: uppercase;
+letter-spacing: 0.5px;
+color: var(--sidebar-group-text);
+white-space: nowrap;
+}
+
+.app-wrapper.sidebar-collapsed .sidebar-group-header {
+display: none;
+}
+
+.sidebar-item > a {
+display: flex;
+align-items: center;
+gap: 12px;
+padding: 11px 16px;
+color: #FFFFFF;
+font-size: 12.5px;
+font-weight: 600;
+text-transform: uppercase;
+letter-spacing: 0.25px;
+text-decoration: none;
+border-left: 4px solid transparent;
+transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+white-space: nowrap;
+}
+
+.sidebar-item > a .nav-icon {
+width: 16px;
+height: 16px;
+display: inline-flex;
+align-items: center;
+justify-content: center;
+flex-shrink: 0;
+font-size: 14px;
+}
+
+.sidebar-item > a:hover {
+background-color: rgba(255, 255, 255, 0.12);
+border-left-color: var(--sidebar-accent);
+text-decoration: none;
+}
+
+.sidebar-item.active > a {
+background-color: #FFFFFF;
+color: var(--sidebar-bg);
+border-left: 4px solid var(--sidebar-accent);
+}
+
+.app-wrapper.sidebar-collapsed .sidebar-item > a .nav-label,
+.app-wrapper.sidebar-collapsed .sidebar-item > a .nav-caret {
+display: none;
+}
+
+/* Випадаюче підменю на білому фоні */
+.sidebar-submenu {
+list-style: none;
+margin: 0;
+padding: 4px 0;
+background-color: #FFFFFF;
+display: none;
+border-left: 4px solid var(--sidebar-accent);
+}
+
+.sidebar-item.open > .sidebar-submenu,
+.sidebar-item.active > .sidebar-submenu {
+display: block;
+}
+
+.app-wrapper.sidebar-collapsed .sidebar-submenu {
+display: none !important;
+}
+
+.sidebar-submenu li a {
+display: block;
+padding: 7px 16px 7px 40px;
+font-size: 12px;
+font-weight: 500;
+text-transform: none;
+color: var(--text-heading);
+text-decoration: none;
+transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.sidebar-submenu li a:hover,
+.sidebar-submenu li.active a {
+background-color: var(--table-hover);
+color: var(--sidebar-bg);
+font-weight: 600;
+}
+
+/* Нижній блок сайдбара з живим годинником і кнопкою згортання */
+.sidebar-footer {
+padding: 12px 14px;
+border-top: 1px solid var(--sidebar-divider);
+display: flex;
+flex-direction: column;
+align-items: center;
+gap: 10px;
+}
+
+.sidebar-clock {
+font-size: 10.5px;
+font-weight: 600;
+text-align: center;
+color: rgba(255, 255, 255, 0.9);
+letter-spacing: 0.3px;
+line-height: 1.3;
+text-transform: uppercase;
+}
+
+.app-wrapper.sidebar-collapsed .sidebar-clock {
+display: none;
+}
+
+.btn-sidebar-toggle {
+width: 34px;
+height: 34px;
+border-radius: 50%;
+border: 1px solid rgba(255, 255, 255, 0.35);
+background-color: rgba(255, 255, 255, 0.15);
+color: #FFFFFF;
+font-size: 16px;
+line-height: 1;
+cursor: pointer;
+display: inline-flex;
+align-items: center;
+justify-content: center;
+transition: background-color var(--transition-fast), transform var(--transition-fast);
+}
+
+.btn-sidebar-toggle:hover {
+background-color: var(--sidebar-accent);
+}
+
+.app-wrapper.sidebar-collapsed .btn-sidebar-toggle {
+transform: rotate(180deg);
+}
+
+/* ==========================================================================
+3. Права частина (Топ-хедер + Робоча область + Футер)
+========================================================================== */
+.main-area {
+flex: 1;
+margin-left: var(--sidebar-width);
+display: flex;
+flex-direction: column;
+min-width: 0;
+transition: margin-left var(--transition-fast);
+}
+
+.app-wrapper.sidebar-collapsed .main-area {
+margin-left: var(--sidebar-collapsed-width);
+}
+
+/* Верхня панель (Top Header) */
+.main-header {
+height: var(--header-height);
+background-color: var(--header-bg);
+border-bottom: 1px solid var(--header-border);
+display: flex;
+align-items: center;
+justify-content: space-between;
+padding: 0 18px;
+position: sticky;
+top: 0;
+z-index: 1020;
+}
+
+.header-left {
+display: flex;
+align-items: center;
+gap: 14px;
+min-width: 0;
+}
+
+.btn-hamburger {
+background: transparent;
+border: none;
+color: var(--header-title-color);
+font-size: 18px;
+cursor: pointer;
+padding: 6px 8px;
+border-radius: var(--radius-sm);
+}
+
+.btn-hamburger:hover {
+background-color: var(--neutral-gray);
+}
+
+.header-university-title {
+font-size: 18px;
+font-weight: 600;
+color: var(--header-title-color);
+white-space: nowrap;
+overflow: hidden;
+text-overflow: ellipsis;
+}
+
+.header-right {
+display: flex;
+align-items: center;
+gap: 16px;
+}
+
+.status-feedback {
+display: inline-flex;
+align-items: center;
+gap: 6px;
+font-size: 12.5px;
+color: var(--text-heading);
+font-weight: 500;
+}
+
+.status-dot {
+width: 8px;
+height: 8px;
+border-radius: 50%;
+background-color: var(--success-green);
+display: inline-block;
+}
+
+.header-lang-select {
+height: 30px;
+border: 1px solid var(--neutral-border);
+border-radius: var(--radius-sm);
+padding: 0 8px;
+font-size: 12.5px;
+background-color: #FFFFFF;
+color: var(--text-main);
+}
+
+.header-profile {
+display: inline-flex;
+align-items: center;
+gap: 8px;
+font-size: 13px;
+font-weight: 600;
+color: var(--header-title-color);
+cursor: pointer;
+padding: 4px 8px;
+border-radius: var(--radius-sm);
+}
+
+.header-profile:hover {
+background-color: var(--neutral-gray);
+}
+
+/* Робоча область та Breadcrumbs */
+.content-wrapper {
+flex: 1;
+background-color: var(--content-bg);
+padding: 14px 18px 24px;
+}
+
+.breadcrumbs-bar {
+background-color: #FFFFFF;
+border: 1px solid var(--box-border);
+border-radius: var(--radius-sm);
+padding: 8px 14px;
+margin-bottom: 14px;
+font-size: 12px;
+color: var(--text-muted);
+display: flex;
+align-items: center;
+flex-wrap: wrap;
+gap: 6px;
+}
+
+.breadcrumbs-bar a {
+color: var(--primary-blue);
+font-weight: 500;
+}
+
+.breadcrumbs-bar .sep {
+color: #AAAAAA;
+}
+
+.breadcrumbs-bar .current {
+color: var(--text-heading);
+font-weight: 600;
+}
+
+/* Футер */
+.main-footer {
+text-align: center;
+padding: 12px 16px;
+font-size: 11.5px;
+color: var(--footer-text);
+background-color: transparent;
+border-top: 1px solid #DDE2E8;
+}
+
+/* ==========================================================================
+4. UI Kit: Картки-контейнери (.box)
+========================================================================== */
+.box {
+position: relative;
+background-color: #FFFFFF;
+border: 1px solid var(--box-border);
+border-top: 3px solid var(--box-border);
+border-radius: var(--radius-sm);
+margin-bottom: 16px;
+width: 100%;
+box-shadow: var(--shadow-box);
+}
+
+.box.box-primary {
+border-top-color: var(--primary-blue);
+}
+
+.box.box-success {
+border-top-color: var(--success-green);
+}
+
+.box.box-warning {
+border-top-color: var(--warning-yellow);
+}
+
+.box.box-danger {
+border-top-color: var(--danger-red);
+}
+
+.box-header {
+display: flex;
+align-items: center;
+justify-content: space-between;
+padding: 10px 14px;
+border-bottom: 1px solid #F0F0F0;
+}
+
+.box-title {
+font-size: 15px;
+font-weight: 500;
+margin: 0;
+color: var(--text-heading);
+}
+
+.box-body {
+padding: 14px;
+}
+
+.box-footer {
+padding: 10px 14px;
+background-color: #FAFAFA;
+border-top: 1px solid #F0F0F0;
+border-bottom-left-radius: var(--radius-sm);
+border-bottom-right-radius: var(--radius-sm);
+}
+
+/* ==========================================================================
+5. UI Kit: Панель фільтрації (.toolbar) та кнопки (.btn)
+========================================================================== */
+.toolbar {
+display: flex;
+flex-wrap: wrap;
+align-items: flex-end;
+gap: 10px;
+background-color: #FFFFFF;
+border: 1px solid var(--box-border);
+border-radius: var(--radius-sm);
+padding: 10px 14px;
+margin-bottom: 14px;
+}
+
+.toolbar-group {
+display: flex;
+flex-direction: column;
+gap: 3px;
+}
+
+.form-control,
+.toolbar select,
+.toolbar input[type="text"],
+.toolbar input[type="date"],
+.toolbar input[type="number"] {
+height: 33px;
+padding: 4px 10px;
+font-size: 13px;
+font-family: var(--font-family);
+color: var(--text-main);
+background-color: #FFFFFF;
+border: 1px solid var(--box-border);
+border-radius: var(--radius-sm);
+outline: none;
+transition: border-color var(--transition-fast);
+}
+
+.form-control:focus,
+.toolbar select:focus,
+.toolbar input:focus {
+border-color: var(--primary-blue);
+}
+
+.form-control:disabled,
+.form-control[readonly],
+input:disabled,
+select:disabled {
+background-color: var(--disabled-bg) !important;
+color: #666666;
+cursor: not-allowed;
+}
+
+/* Кнопки */
+.btn {
+display: inline-flex;
+align-items: center;
+justify-content: center;
+gap: 6px;
+height: 33px;
+padding: 0 12px;
+font-size: 13px;
+font-weight: 500;
+font-family: var(--font-family);
+border: 1px solid transparent;
+border-radius: var(--radius-sm);
+cursor: pointer;
+white-space: nowrap;
+transition: opacity var(--transition-fast), background-color var(--transition-fast);
+}
+
+.btn:hover:not(:disabled) {
+opacity: 0.92;
+}
+
+.btn:disabled {
+opacity: 0.6;
+cursor: not-allowed;
+}
+
+.btn-sm {
+height: 26px;
+padding: 0 8px;
+font-size: 12px;
+}
+
+.btn-primary {
+background-color: var(--primary-blue);
+border-color: var(--primary-blue-dark);
+color: #FFFFFF;
+}
+
+.btn-success {
+background-color: var(--success-green);
+border-color: #008D4C;
+color: #FFFFFF;
+}
+
+.btn-warning {
+background-color: var(--warning-yellow);
+border-color: #E08E0B;
+color: #FFFFFF;
+}
+
+.btn-danger {
+background-color: var(--danger-red);
+border-color: #D73925;
+color: #FFFFFF;
+}
+
+.btn-default {
+background-color: var(--neutral-gray);
+border-color: var(--neutral-border);
+color: var(--text-heading);
+}
+
+/* ==========================================================================
+6. UI Kit: Інтерактивні таблиці та інлайн-редагування
+========================================================================== */
+.table-responsive {
+width: 100%;
+overflow-x: auto;
+position: relative;
+}
+
+.table {
+width: 100%;
+border-collapse: collapse;
+font-size: 13px;
+color: var(--text-main);
+background-color: #FFFFFF;
+}
+
+.table-bordered,
+.table-bordered th,
+.table-bordered td {
+border: 1px solid var(--table-border);
+}
+
+.table thead th {
+background-color: #F9FAFB;
+color: var(--text-heading);
+font-size: 12.5px;
+font-weight: 700;
+padding: 8px 10px;
+text-align: left;
+vertical-align: middle;
+}
+
+.table tbody td {
+padding: 6px 10px;
+vertical-align: middle;
+}
+
+.table tbody tr:hover {
+background-color: var(--table-hover);
+}
+
+/* Фіксовані перші стовпці (для матричних таблиць 1С та журналу) */
+.sticky-col {
+position: sticky;
+left: 0;
+background-color: #FFFFFF;
+z-index: 2;
+box-shadow: 2px 0 4px rgba(0, 0, 0, 0.04);
+}
+
+.sticky-col-2 {
+position: sticky;
+left: 42px;
+background-color: #FFFFFF;
+z-index: 2;
+box-shadow: 2px 0 4px rgba(0, 0, 0, 0.04);
+}
+
+thead .sticky-col,
+thead .sticky-col-2 {
+background-color: #F9FAFB;
+z-index: 3;
+}
+
+/* Спеціальні підсвітки клітинок табеля 1С */
+.cell-weekend {
+background-color: #FFF5F5 !important;
+}
+
+.cell-deadline {
+background-color: #FFFDF0 !important;
+}
+
+.cell-warning {
+background-color: #FFF3E0 !important;
+color: #E65100;
+font-weight: 600;
+}
+
+/* Інлайн-інпути */
+.inline-edit-wrap {
+display: inline-flex;
+align-items: center;
+justify-content: center;
+gap: 5px;
+}
+
+.inline-input {
+width: 68px;
+height: 27px;
+padding: 2px 6px;
+text-align: center;
+font-size: 13px;
+font-family: var(--font-family);
+color: var(--text-main);
+background-color: #FFFFFF;
+border: 1px solid var(--box-border);
+border-radius: var(--radius-sm);
+outline: none;
+}
+
+.inline-input:focus {
+border-color: var(--primary-blue);
+box-shadow: 0 0 0 2px rgba(60, 141, 188, 0.18);
+}
+
+.inline-input:disabled {
+background-color: var(--disabled-bg);
+color: #777777;
+cursor: not-allowed;
+}
+
+/* Індикатори автозбереження */
+.save-indicator {
+display: inline-flex;
+align-items: center;
+justify-content: center;
+width: 16px;
+height: 16px;
+font-size: 13px;
+font-weight: 700;
+}
+
+.save-indicator.saving::after {
+content: "";
+width: 12px;
+height: 12px;
+border: 2px solid var(--primary-blue);
+border-top-color: transparent;
+border-radius: 50%;
+animation: ux-spin 0.6s linear infinite;
+}
+
+.save-indicator.saved {
+color: var(--success-green);
+}
+
+.save-indicator.error {
+color: var(--danger-red);
+}
+
+@keyframes ux-spin {
+to { transform: rotate(360deg); }
+}
+
+/* Праві кнопки швидких дій (Н/Я, Н/Д, ✕) */
+.action-triggers {
+display: inline-flex;
+align-items: center;
+gap: 4px;
+}
+
+.btn-flag {
+padding: 2px 6px;
+font-size: 11px;
+font-weight: 700;
+border: 1px solid var(--neutral-border);
+background-color: var(--neutral-gray);
+color: var(--text-heading);
+border-radius: var(--radius-sm);
+cursor: pointer;
+}
+
+.btn-flag:hover {
+background-color: #E6E6E6;
+}
+
+.btn-flag-danger {
+color: var(--danger-red);
+border-color: #E8B4AE;
+background-color: #FDF2F0;
+}
+
+.btn-flag-warning {
+color: #C87F0A;
+border-color: #F3D19E;
+background-color: #FEF8EC;
+}
+
+/* ==========================================================================
+7. Сітки Master-Detail та Outlook Split-View (Модуль 5.4)
+========================================================================== */
+.master-detail-grid {
+display: grid;
+gap: 14px;
+grid-template-columns: 35% 1fr;
+align-items: start;
+}
+
+.master-detail-grid.ratio-25-75 {
+grid-template-columns: 25% 1fr;
+}
+
+.master-detail-grid.ratio-55-45 {
+grid-template-columns: 55% 1fr;
+}
+
+/* Трипанельний інтерфейс у стилі Outlook */
+.outlook-split-view {
+display: grid;
+grid-template-columns: 18% 37% 45%;
+min-height: 600px;
+background-color: #FFFFFF;
+border: 1px solid var(--box-border);
+border-radius: var(--radius-sm);
+overflow: hidden;
+}
+
+.outlook-folders {
+background-color: #F8FAFC;
+border-right: 1px solid var(--table-border);
+padding: 12px 10px;
+display: flex;
+flex-direction: column;
+gap: 6px;
+}
+
+.outlook-folder-item {
+display: flex;
+align-items: center;
+justify-content: space-between;
+padding: 7px 10px;
+font-size: 12.5px;
+color: var(--text-heading);
+border-radius: var(--radius-sm);
+cursor: pointer;
+}
+
+.outlook-folder-item:hover,
+.outlook-folder-item.active {
+background-color: #E8EEF9;
+color: var(--sidebar-bg);
+font-weight: 600;
+}
+
+.outlook-list {
+border-right: 1px solid var(--table-border);
+overflow-y: auto;
+display: flex;
+flex-direction: column;
+}
+
+.outlook-doc-card {
+padding: 10px 12px;
+border-bottom: 1px solid #EEEEEE;
+cursor: pointer;
+transition: background-color var(--transition-fast);
+}
+
+.outlook-doc-card:hover,
+.outlook-doc-card.active {
+background-color: var(--table-hover);
+}
+
+.outlook-reading-pane {
+padding: 16px;
+background-color: #FFFFFF;
+overflow-y: auto;
+}
+
+/* Бейджі статусів */
+.badge {
+display: inline-block;
+padding: 2px 7px;
+font-size: 11px;
+font-weight: 700;
+border-radius: var(--radius-sm);
+color: #FFFFFF;
+}
+.badge-primary { background-color: var(--primary-blue); }
+.badge-success { background-color: var(--success-green); }
+.badge-warning { background-color: var(--warning-yellow); }
+.badge-danger  { background-color: var(--danger-red); }
+.badge-default { background-color: #777777; }
+
+/* ==========================================================================
+8. Вкладки (.nav-tabs) та Модальні вікна (.modal)
+========================================================================== */
+.nav-tabs {
+display: flex;
+list-style: none;
+margin: 0 0 14px;
+padding: 0;
+border-bottom: 1px solid var(--box-border);
+gap: 2px;
+}
+
+.nav-tabs li a {
+display: block;
+padding: 8px 14px;
+font-size: 13px;
+font-weight: 500;
+color: var(--text-main);
+border: 1px solid transparent;
+border-bottom: none;
+border-top-left-radius: var(--radius-sm);
+border-top-right-radius: var(--radius-sm);
+text-decoration: none;
+cursor: pointer;
+}
+
+.nav-tabs li.active a {
+background-color: #FFFFFF;
+color: var(--primary-blue);
+font-weight: 600;
+border-color: var(--box-border);
+border-top: 3px solid var(--primary-blue);
+margin-bottom: -1px;
+}
+
+.modal-backdrop {
+position: fixed;
+inset: 0;
+background-color: rgba(0, 0, 0, 0.45);
+display: flex;
+align-items: center;
+justify-content: center;
+z-index: 2000;
+padding: 16px;
+}
+
+.modal-dialog {
+width: 100%;
+max-width: 720px;
+background-color: #FFFFFF;
+border: 1px solid var(--box-border);
+border-top: 3px solid var(--primary-blue);
+border-radius: var(--radius-sm);
+box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+overflow: hidden;
+display: flex;
+flex-direction: column;
+max-height: 90vh;
+}
+
+.modal-dialog.modal-sm {
+max-width: 420px;
+}
+
+.modal-header {
+display: flex;
+align-items: center;
+justify-content: space-between;
+padding: 12px 16px;
+border-bottom: 1px solid #EEEEEE;
+}
+
+.modal-title {
+font-size: 15px;
+font-weight: 600;
+margin: 0;
+color: var(--text-heading);
+}
+
+.modal-close {
+background: transparent;
+border: none;
+font-size: 18px;
+cursor: pointer;
+color: #777777;
+}
+
+.modal-body {
+padding: 16px;
+overflow-y: auto;
+}
+
+.modal-footer {
+padding: 10px 16px;
+background-color: #FAFAFA;
+border-top: 1px solid #EEEEEE;
+display: flex;
+justify-content: flex-end;
+gap: 8px;
+}
+
+/* ==========================================================================
+9. Спливаючі сповіщення (.toast-container)
+========================================================================== */
+.toast-container {
+position: fixed;
+top: 16px;
+right: 16px;
+z-index: 3000;
+display: flex;
+flex-direction: column;
+gap: 10px;
+width: 320px;
+max-width: calc(100vw - 32px);
+pointer-events: none;
+}
+
+.toast {
+pointer-events: auto;
+background-color: #FFFFFF;
+border: 1px solid var(--box-border);
+border-left: 4px solid var(--primary-blue);
+border-radius: var(--radius-sm);
+padding: 10px 12px;
+box-shadow: var(--shadow-toast);
+display: flex;
+align-items: flex-start;
+justify-content: space-between;
+gap: 10px;
+animation: toast-in 0.2s ease-out;
+}
+
+.toast.toast-success { border-left-color: var(--success-green); }
+.toast.toast-warning { border-left-color: var(--warning-yellow); }
+.toast.toast-error   { border-left-color: var(--danger-red); }
+.toast.toast-info    { border-left-color: var(--primary-blue); }
+
+.toast-title {
+font-size: 13px;
+font-weight: 700;
+color: var(--text-heading);
+margin-bottom: 2px;
+}
+
+.toast-message {
+font-size: 12px;
+color: var(--text-main);
+}
+
+.toast-close {
+background: transparent;
+border: none;
+color: #888888;
+font-size: 14px;
+cursor: pointer;
+line-height: 1;
+}
+
+@keyframes toast-in {
+from { opacity: 0; transform: translateX(20px); }
+to { opacity: 1; transform: translateX(0); }
+}
+
+/* ==========================================================================
+10. Адаптивність
+========================================================================== */
+@media (max-width: 1024px) {
+.master-detail-grid,
+.master-detail-grid.ratio-25-75,
+.master-detail-grid.ratio-55-45,
+.outlook-split-view {
+grid-template-columns: 1fr;
+}
+}
+
+@media (max-width: 768px) {
+.main-sidebar {
+transform: translateX(-100%);
+}
+.app-wrapper.sidebar-mobile-open .main-sidebar {
+transform: translateX(0);
+}
+.main-area {
+margin-left: 0;
+}
+}
