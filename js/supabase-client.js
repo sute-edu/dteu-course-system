@@ -8,9 +8,6 @@
 const SUPABASE_URL = 'https://ordeaqeqnnaitnnjmdof.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_kjsLhQ2aFhPkyKDUvaZD1Q_EoSSZPfe';
 
-/**
- * Довідник ролей системи (за замовчуванням — senior_curator)
- */
 const SYSTEM_ROLES = {
   senior_curator: {
     code: 'senior_curator',
@@ -44,12 +41,11 @@ const SYSTEM_ROLES = {
     code: 'student',
     label: 'Слухач 0 курсу',
     shortLabel: 'Слухач 0 курсу',
-    userName: 'Бондар А. В.',
+    userName: 'Слухач',
     fullAccess: false
   }
 };
 
-// Глобальна поточна роль (за замовчуванням — Старший студент-куратор)
 window.currentRole = localStorage.getItem('dteu_ias_role') || 'senior_curator';
 if (!SYSTEM_ROLES[window.currentRole]) {
   window.currentRole = 'senior_curator';
@@ -58,9 +54,6 @@ if (!SYSTEM_ROLES[window.currentRole]) {
 window.SYSTEM_ROLES = SYSTEM_ROLES;
 window.db = null;
 
-/**
- * Ініціалізація глобального клієнта window.db через CDN @supabase/supabase-js@2
- */
 function initSupabaseClient() {
   try {
     if (window.supabase && typeof window.supabase.createClient === 'function') {
@@ -75,11 +68,6 @@ function initSupabaseClient() {
   return window.db;
 }
 
-/**
- * Оновлення візуального індикатора «Зворотній зв'язок» у правому верхньому куті хедера
- * @param {'online'|'offline'|'checking'} status
- * @param {string} [tooltipText]
- */
 function updateConnectionIndicator(status, tooltipText) {
   const dot = document.getElementById('db-status-dot');
   const label = document.getElementById('db-status-text');
@@ -87,19 +75,19 @@ function updateConnectionIndicator(status, tooltipText) {
   if (!dot || !wrapper) return;
 
   if (status === 'online') {
-    dot.style.backgroundColor = '#00A65A';
-    dot.style.boxShadow = '0 0 0 3px rgba(0, 166, 90, 0.25)';
+    dot.style.backgroundColor = '#1CC88A';
+    dot.style.boxShadow = '0 0 0 3px rgba(28, 200, 138, 0.25)';
     dot.classList.add('status-dot-pulse');
     if (label) label.textContent = "Зворотній зв'язок";
     wrapper.title = tooltipText || "З'єднання із Supabase встановлено";
   } else if (status === 'offline') {
-    dot.style.backgroundColor = '#DD4B39';
-    dot.style.boxShadow = '0 0 0 3px rgba(221, 75, 57, 0.25)';
+    dot.style.backgroundColor = '#E74A3B';
+    dot.style.boxShadow = '0 0 0 3px rgba(231, 74, 59, 0.25)';
     dot.classList.remove('status-dot-pulse');
-    if (label) label.textContent = "Офлайн / Немає БД";
-    wrapper.title = tooltipText || 'Немає підключення до Supabase (перевірте SUPABASE_URL)';
+    if (label) label.textContent = "Помилка з'єднання";
+    wrapper.title = tooltipText || 'Не вдалося виконати запит до Supabase';
   } else {
-    dot.style.backgroundColor = '#F39C12';
+    dot.style.backgroundColor = '#F6C23E';
     dot.style.boxShadow = 'none';
     dot.classList.remove('status-dot-pulse');
     if (label) label.textContent = "Перевірка зв'язку...";
@@ -107,10 +95,6 @@ function updateConnectionIndicator(status, tooltipText) {
   }
 }
 
-/**
- * Перевірка підключення до Supabase легким запитом до таблиці disciplines (або curators)
- * @returns {Promise<boolean>}
- */
 async function checkSupabaseConnection() {
   updateConnectionIndicator('checking');
 
@@ -119,27 +103,21 @@ async function checkSupabaseConnection() {
   }
 
   if (!window.db) {
-    updateConnectionIndicator(
-      'offline',
-      'Бібліотека Supabase не завантажилась або відсутній інтернет.'
-    );
+    updateConnectionIndicator('offline', 'Бібліотека Supabase не завантажена.');
     return false;
   }
 
   try {
-    // Легкий запит до таблиці disciplines
-    let { error } = await window.db.from('disciplines').select('id').limit(1);
+    const { error } = await window.db.from('disciplines').select('id').limit(1);
 
-    // Резервна перевірка таблиці curators
     if (error) {
+      // Якщо disciplines ще не створена або інша помилка, перевіряємо curators
       const fallback = await window.db.from('curators').select('id').limit(1);
-      error = fallback.error;
-    }
-
-    if (error) {
-      console.warn('[Supabase] Помилка тестового запиту:', error.message);
-      updateConnectionIndicator('offline', `Помилка БД: ${error.message}`);
-      return false;
+      if (fallback.error) {
+        console.warn('[Supabase] Помилка пінгу:', error.message, fallback.error.message);
+        updateConnectionIndicator('offline', `Помилка БД: ${fallback.error.message}`);
+        return false;
+      }
     }
 
     updateConnectionIndicator('online', 'Supabase PostgreSQL підключено успішно');
@@ -151,10 +129,6 @@ async function checkSupabaseConnection() {
   }
 }
 
-/**
- * Перемикання активної ролі користувача в інтерфейсі (RBAC-контекст)
- * @param {string} roleCode
- */
 function setCurrentRole(roleCode) {
   if (!SYSTEM_ROLES[roleCode]) return;
   window.currentRole = roleCode;
@@ -170,23 +144,16 @@ function setCurrentRole(roleCode) {
   if (roleSelect && roleSelect.value !== roleCode) roleSelect.value = roleCode;
 
   if (window.UXCore && typeof window.UXCore.showToast === 'function') {
-    window.UXCore.showToast(
-      'info',
-      'Роль змінено',
-      `Активовано профіль: ${role.label}`
-    );
+    window.UXCore.showToast('info', 'Роль змінено', `Активовано профіль: ${role.label}`);
   }
 
-  // Повідомляємо активні модулі про зміну ролі
   window.dispatchEvent(new CustomEvent('dteu:role-changed', { detail: role }));
 }
 
-// Експортуємо глобальні методи
 window.initSupabaseClient = initSupabaseClient;
 window.checkSupabaseConnection = checkSupabaseConnection;
 window.setCurrentRole = setCurrentRole;
 
-// Автоматична ініціалізація при завантаженні DOM
 document.addEventListener('DOMContentLoaded', () => {
   initSupabaseClient();
   checkSupabaseConnection();
