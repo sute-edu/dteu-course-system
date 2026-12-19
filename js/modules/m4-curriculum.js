@@ -103,192 +103,213 @@ window.M4Curriculum = (function () {
   }
 
   /* ========================================================================
-   * МОДУЛЬ 4.1: КОНСТРУКТОР ДИСЦИПЛІН НП 0 КУРСУ (Master-Detail 35% / 65%)
+   * РОЗКЛАД ЗАНЯТЬ (СТИЛЬ 1С + ПЕРЕМИКАЧ «ТАБЛИЦЯ / КАЛЕНДАР»)
    * ======================================================================== */
-  async function renderPlans(container) {
+  async function renderTimetable(container) {
     if (!container) return;
     await ensureLoaded();
-    const sel = state.disciplines.find((d) => d.id === state.selectedDisciplineId) || {
-      id: null, code: '', name: '', department: '', credits_ects: 4,
-      lectures: 20, practicals: 50, self_study: 50, control_form: 'Тестування НМТ',
-      is_mandatory: true, moodle_course_id: '', moodle_url: ''
-    };
 
-    const sumCredits = state.disciplines.reduce((acc, d) => acc + (Number(d.credits_ects) || 0), 0);
-    const sumL = state.disciplines.reduce((acc, d) => acc + (Number(d.lectures) || 0), 0);
-    const sumP = state.disciplines.reduce((acc, d) => acc + (Number(d.practicals) || 0), 0);
-    const sumS = state.disciplines.reduce((acc, d) => acc + (Number(d.self_study) || 0), 0);
-    const sumTotal = sumL + sumP + sumS;
+    const viewMode = state.timetableView || 'table'; // 'table' | 'calendar'
+    const calMonth = state.calendarMonth || new Date().toISOString().slice(0, 7);
+
+    const list = state.schedule
+      .filter((r) => state.selectedGroupCode === 'all' || r.group_code === state.selectedGroupCode)
+      .sort((a, b) => `${a.lesson_date}-${a.pair_no}`.localeCompare(`${b.lesson_date}-${b.pair_no}`));
 
     container.innerHTML = `
-      <div class="master-detail-grid">
-        <!-- ЛІВА ПАНЕЛЬ (35%): Форма створення/редагування дисципліни -->
-        <div class="box box-primary">
-          <div class="box-header">
-            <h3 class="box-title"><i class="fa-solid fa-book"></i> ${sel.id ? 'Редагування дисципліни' : 'Нова дисципліна НП'}</h3>
-            ${sel.id ? `<button type="button" class="btn btn-default btn-sm" id="btn-m4-new-disc">+ Нова</button>` : ''}
-          </div>
-          <div class="box-body">
-            <form id="m4-disc-form" style="display:grid; gap:8px;">
-              <div style="display:flex; gap:8px;">
-                <div style="width:90px;"><label>Код</label><input id="d-code" class="form-control" style="width:100%;" required value="${escapeHtml(sel.code)}" placeholder="ОК-04" /></div>
-                <div style="flex:1;"><label>Назва дисципліни *</label><input id="d-name" class="form-control" style="width:100%;" required value="${escapeHtml(sel.name)}" /></div>
-              </div>
-              <div><label>Закріплена кафедра ДТЕУ</label><input id="d-dept" class="form-control" style="width:100%;" value="${escapeHtml(sel.department)}" /></div>
-              <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:6px;">
-                <div><label>ЄКТС</label><input id="d-ects" type="number" min="1" max="15" class="form-control" style="width:100%;" value="${sel.credits_ects}" /></div>
-                <div><label>Лек.</label><input id="d-lec" type="number" min="0" class="form-control" style="width:100%;" value="${sel.lectures}" /></div>
-                <div><label>Практ.</label><input id="d-prac" type="number" min="0" class="form-control" style="width:100%;" value="${sel.practicals}" /></div>
-                <div><label>СРС</label><input id="d-self" type="number" min="0" class="form-control" style="width:100%;" value="${sel.self_study}" /></div>
-              </div>
-              <div><label>Форма контролю</label><input id="d-ctrl" class="form-control" style="width:100%;" value="${escapeHtml(sel.control_form || 'Тестування НМТ')}" /></div>
-              <div style="display:flex; gap:8px;">
-                <div style="flex:1;"><label>ID курсу Moodle</label><input id="d-mid" class="form-control" style="width:100%;" value="${escapeHtml(sel.moodle_course_id || '')}" /></div>
-                <div style="flex:2;"><label>URL курсу СДО</label><input id="d-murl" class="form-control" style="width:100%;" value="${escapeHtml(sel.moodle_url || '')}" /></div>
-              </div>
-              <label style="display:flex; align-items:center; gap:8px; cursor:pointer; margin:4px 0;">
-                <input type="checkbox" id="d-mand" ${sel.is_mandatory ? 'checked' : ''} />
-                <span>Обов’язкова дисципліна (3 базові)</span>
-              </label>
-              <button type="submit" class="btn btn-success btn-sm" style="width:100%;">
-                <i class="fa-solid fa-floppy-disk"></i> Зберегти дисципліну
-              </button>
-            </form>
-          </div>
+      <div class="toolbar">
+        <div class="toolbar-group">
+          <label>Група</label>
+          <select id="m4-sch-filter" class="form-control">
+            <option value="all" ${state.selectedGroupCode === 'all' ? 'selected' : ''}>Усі групи</option>
+            ${state.groups.map((g) => `<option value="${escapeHtml(g.code)}" ${state.selectedGroupCode === g.code ? 'selected' : ''}>${escapeHtml(g.code)}</option>`).join('')}
+          </select>
         </div>
 
-        <!-- ПРАВА ПАНЕЛЬ (65%): Таблиця освітніх компонентів -->
-        <div class="box box-success">
-          <div class="box-header">
-            <h3 class="box-title">Освітні компоненти НП 0 курсу (${state.disciplines.length})</h3>
-            <span style="font-size:11px;color:#666;">Норма: 1 кредит ЄКТС = 30 год.</span>
-          </div>
-          <div class="box-body" style="padding:8px;">
-            <div class="table-responsive">
-              <table class="table table-bordered" style="font-size:12px;">
-                <thead>
-                  <tr>
-                    <th>Код</th>
-                    <th>Дисципліна / Кафедра</th>
-                    <th>Тип</th>
-                    <th style="text-align:center;">ЄКТС</th>
-                    <th style="text-align:center;">Л/П/СРС</th>
-                    <th style="text-align:center;">Всього</th>
-                    <th>СДО</th>
-                    <th>Дії</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  ${state.disciplines.map((d) => {
-                    const rowSum = (Number(d.lectures) || 0) + (Number(d.practicals) || 0) + (Number(d.self_study) || 0);
-                    const expected = (Number(d.credits_ects) || 0) * 30;
-                    const mismatch = rowSum !== expected;
-                    return `
-                      <tr class="${mismatch ? 'cell-deadline' : ''}">
-                        <td><strong>${escapeHtml(d.code)}</strong></td>
-                        <td>
-                          <div style="font-weight:600;">${escapeHtml(d.name)}</div>
-                          <div style="font-size:10.5px;color:#666;">${escapeHtml(d.department || '—')}</div>
-                        </td>
-                        <td>${d.is_mandatory ? '<span class="badge badge-primary">Обов’язк.</span>' : '<span class="badge badge-warning">4-й предм.</span>'}</td>
-                        <td style="text-align:center;"><strong>${d.credits_ects}</strong></td>
-                        <td style="text-align:center;">${d.lectures} / ${d.practicals} / ${d.self_study}</td>
-                        <td style="text-align:center;font-weight:700;${mismatch ? 'color:#C87F0A;' : 'color:#00A65A;'}">
-                          ${rowSum} ${mismatch ? `<div style="font-size:9.5px;">(треба ${expected})</div>` : '✓'}
-                        </td>
-                        <td>${d.moodle_url ? `<a href="${escapeHtml(d.moodle_url)}" target="_blank" rel="noopener">${escapeHtml(d.moodle_course_id || 'Курс')}</a>` : '—'}</td>
-                        <td>
-                          <div class="action-triggers">
-                            <button type="button" class="btn-flag btn-m4-edit" data-id="${escapeHtml(d.id)}"><i class="fa-solid fa-pen"></i></button>
-                            <button type="button" class="btn-flag btn-flag-danger btn-m4-del" data-id="${escapeHtml(d.id)}"><i class="fa-solid fa-trash"></i></button>
-                          </div>
-                        </td>
-                      </tr>
-                    `;
-                  }).join('')}
-                </tbody>
-                <tfoot>
-                  <tr style="background:#F4F6F9;font-weight:700;">
-                    <td colspan="3" style="text-align:right;">Підсумок за планом:</td>
-                    <td style="text-align:center;">${sumCredits}</td>
-                    <td style="text-align:center;">${sumL} / ${sumP} / ${sumS}</td>
-                    <td style="text-align:center;">${sumTotal}</td>
-                    <td colspan="2"></td>
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
-          </div>
+        <button type="button" class="btn btn-success btn-sm" id="btn-m4-open-add-lesson">
+          <i class="fa-solid fa-plus"></i> Призначити заняття
+        </button>
+
+        <div style="margin-left:auto;display:flex;gap:4px;">
+          <button type="button" class="btn btn-sm ${viewMode === 'table' ? 'btn-primary' : 'btn-default'}" id="btn-view-table">
+            <i class="fa-solid fa-table"></i> Табличний вигляд
+          </button>
+          <button type="button" class="btn btn-sm ${viewMode === 'calendar' ? 'btn-primary' : 'btn-default'}" id="btn-view-calendar">
+            <i class="fa-solid fa-calendar-days"></i> Календарний вигляд
+          </button>
         </div>
+      </div>
+
+      <div class="box box-primary">
+        <div class="box-header">
+          <h3 class="box-title"><i class="fa-solid fa-calendar-days"></i> Розклад занять (${list.length})</h3>
+          ${viewMode === 'calendar' ? `<input type="month" id="m4-cal-month" class="form-control" style="height:28px;" value="${escapeHtml(calMonth)}" />` : ''}
+        </div>
+        <div class="box-body" style="padding:8px;" id="m4-timetable-body"></div>
       </div>
     `;
 
-    document.getElementById('btn-m4-new-disc')?.addEventListener('click', () => {
-      state.selectedDisciplineId = null;
-      renderPlans(container);
-    });
-
-    document.getElementById('m4-disc-form').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const obj = {
-        id: sel.id || 'd-' + Date.now(),
-        code: document.getElementById('d-code').value.trim(),
-        name: document.getElementById('d-name').value.trim(),
-        department: document.getElementById('d-dept').value.trim(),
-        credits_ects: Number(document.getElementById('d-ects').value) || 0,
-        lectures: Number(document.getElementById('d-lec').value) || 0,
-        practicals: Number(document.getElementById('d-prac').value) || 0,
-        self_study: Number(document.getElementById('d-self').value) || 0,
-        control_form: document.getElementById('d-ctrl').value.trim() || 'Тестування НМТ',
-        moodle_course_id: document.getElementById('d-mid').value.trim(),
-        moodle_url: document.getElementById('d-murl').value.trim(),
-        is_mandatory: document.getElementById('d-mand').checked
-      };
-
-      const totalH = obj.lectures + obj.practicals + obj.self_study;
-      if (totalH !== obj.credits_ects * 30) {
-        window.UXCore.showToast('warning', 'Порушено баланс годин', `Сума (${totalH}) не дорівнює ${obj.credits_ects * 30} год. (${obj.credits_ects} × 30).`);
+    const body = document.getElementById('m4-timetable-body');
+    if (viewMode === 'table') {
+      body.innerHTML = `
+        <table class="table table-bordered" style="font-size:12px;">
+          <thead>
+            <tr>
+              <th>Дата</th>
+              <th style="width:60px;text-align:center;">Пара</th>
+              <th>Група</th>
+              <th>Дисципліна</th>
+              <th>Аудиторія / Посилання</th>
+              <th>Викладач / Куратор</th>
+              <th style="width:60px;text-align:center;">Дії</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${list.length === 0
+              ? '<tr><td colspan="7" style="text-align:center;color:#777;padding:16px;">Розклад порожній. Натисніть «+ Призначити заняття».</td></tr>'
+              : list.map((r) => `
+                <tr style="${r.is_curator_hour ? 'background:#FFFDF0;' : ''}">
+                  <td>${escapeHtml(r.lesson_date)}</td>
+                  <td style="text-align:center;"><strong>${r.pair_no}</strong></td>
+                  <td><span class="badge badge-primary">${escapeHtml(r.group_code)}</span></td>
+                  <td><strong>${escapeHtml(r.discipline_name)}</strong> ${r.is_curator_hour ? '<span class="badge badge-warning">Кураторська година</span>' : ''}</td>
+                  <td>${r.room_or_link && r.room_or_link.startsWith('http') ? `<a href="${escapeHtml(r.room_or_link)}" target="_blank" rel="noopener">Відеоконференція</a>` : escapeHtml(r.room_or_link || '—')}</td>
+                  <td>${escapeHtml(r.teacher_name || '—')}</td>
+                  <td style="text-align:center;">
+                    <button type="button" class="btn-flag btn-flag-danger btn-sc-del" data-id="${escapeHtml(r.id)}"><i class="fa-solid fa-trash"></i></button>
+                  </td>
+                </tr>
+              `).join('')}
+          </tbody>
+        </table>
+      `;
+    } else {
+      const [y, m] = calMonth.split('-').map(Number);
+      const firstDay = new Date(y, m - 1, 1);
+      const daysInMonth = new Date(y, m, 0).getDate();
+      const startOffset = (firstDay.getDay() + 6) % 7; // Пн = 0
+      const cells = [];
+      for (let i = 0; i < startOffset; i++) cells.push('<div style="background:#F8FAFC;border:1px solid #E5E7EB;min-height:92px;"></div>');
+      for (let d = 1; d <= daysInMonth; d++) {
+        const iso = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const dayLessons = list.filter((r) => r.lesson_date === iso);
+        cells.push(`
+          <div class="cal-day-cell" data-date="${iso}" style="border:1px solid #E5E7EB;min-height:92px;padding:4px;cursor:pointer;background:#FFFFFF;">
+            <div style="font-size:11px;font-weight:700;color:#555;margin-bottom:4px;">${d}</div>
+            ${dayLessons.map((l) => `
+              <div style="font-size:10px;padding:2px 4px;margin-bottom:3px;border-radius:2px;color:#fff;background:${l.is_curator_hour ? '#F39C12' : '#4E73DF'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escapeHtml(l.discipline_name)}">
+                ${l.pair_no} п. ${escapeHtml(l.discipline_name)}
+              </div>
+            `).join('')}
+          </div>
+        `);
       }
-
-      if (sel.id) {
-        const idx = state.disciplines.findIndex((x) => x.id === sel.id);
-        if (idx >= 0) state.disciplines[idx] = obj;
-      } else {
-        state.disciplines.push(obj);
-      }
-
-      if (window.db) {
-        try {
-          await window.db.from('disciplines').upsert(obj);
-        } catch (err) {
-          console.warn('[M4] disciplines upsert:', err);
-        }
-      }
-
-      state.selectedDisciplineId = null;
-      window.UXCore.showToast('success', 'Збережено', `Дисципліну «${obj.name}» оновлено.`);
-      renderPlans(container);
-    });
-
-    container.querySelectorAll('.btn-m4-edit').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        state.selectedDisciplineId = btn.getAttribute('data-id');
-        renderPlans(container);
+      body.innerHTML = `
+        <div style="display:grid;grid-template-columns:repeat(7,1fr);font-size:11px;font-weight:700;text-align:center;margin-bottom:4px;color:#555;">
+          <div>Пн</div><div>Вт</div><div>Ср</div><div>Чт</div><div>Пт</div><div>Сб</div><div>Нд</div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px;">
+          ${cells.join('')}
+        </div>
+      `;
+      body.querySelectorAll('.cal-day-cell').forEach((cell) => {
+        cell.addEventListener('click', () => openAddLessonModal(cell.getAttribute('data-date'), () => renderTimetable(container)));
       });
+    }
+
+    document.getElementById('m4-sch-filter').addEventListener('change', (e) => {
+      state.selectedGroupCode = e.target.value;
+      renderTimetable(container);
+    });
+    document.getElementById('btn-view-table').addEventListener('click', () => {
+      state.timetableView = 'table';
+      renderTimetable(container);
+    });
+    document.getElementById('btn-view-calendar').addEventListener('click', () => {
+      state.timetableView = 'calendar';
+      renderTimetable(container);
+    });
+    document.getElementById('m4-cal-month')?.addEventListener('change', (e) => {
+      state.calendarMonth = e.target.value;
+      renderTimetable(container);
+    });
+    document.getElementById('btn-m4-open-add-lesson').addEventListener('click', () => {
+      openAddLessonModal(new Date().toISOString().slice(0, 10), () => renderTimetable(container));
     });
 
-    container.querySelectorAll('.btn-m4-del').forEach((btn) => {
+    container.querySelectorAll('.btn-sc-del').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const id = btn.getAttribute('data-id');
-        const ok = await window.UXCore.confirmAction('Видалити цю дисципліну з навчального плану?', 'Видалення');
+        const ok = await window.UXCore.confirmAction('Видалити заняття з розкладу?', 'Видалення слота');
         if (!ok) return;
-        state.disciplines = state.disciplines.filter((x) => x.id !== id);
-        if (window.db) {
-          await window.db.from('disciplines').delete().eq('id', id);
-        }
-        window.UXCore.showToast('warning', 'Видалено', 'Дисципліну вилучено з НП.');
-        renderPlans(container);
+        state.schedule = state.schedule.filter((r) => r.id !== id);
+        if (window.db) await window.db.from('schedule').delete().eq('id', id);
+        renderTimetable(container);
       });
+    });
+  }
+
+  function openAddLessonModal(defaultDate, onSaved) {
+    const backdrop = document.createElement('div');
+    backdrop.className = 'modal-backdrop';
+    backdrop.innerHTML = `
+      <div class="modal-dialog" style="max-width:560px;">
+        <div class="modal-header">
+          <h4 class="modal-title"><i class="fa-solid fa-calendar-plus"></i> Призначити заняття</h4>
+          <button type="button" class="modal-close">&times;</button>
+        </div>
+        <form id="m4-modal-sch-form">
+          <div class="modal-body" style="display:grid;gap:10px;">
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+              <div><label>Група</label><select id="ms-grp" class="form-control" style="width:100%;">${state.groups.map((g) => `<option value="${escapeHtml(g.code)}" ${state.selectedGroupCode === g.code ? 'selected' : ''}>${escapeHtml(g.code)}</option>`).join('')}</select></div>
+              <div><label>Дата</label><input id="ms-date" type="date" class="form-control" style="width:100%;" value="${escapeHtml(defaultDate)}" required /></div>
+              <div><label>Пара (1–8)</label><input id="ms-pair" type="number" min="1" max="8" value="1" class="form-control" style="width:100%;" /></div>
+            </div>
+            <div>
+              <label>Дисципліна</label>
+              <select id="ms-disc" class="form-control" style="width:100%;">
+                ${state.disciplines.map((d) => `<option value="${escapeHtml(d.name)}">${escapeHtml(d.name)}</option>`).join('')}
+                <option value="Обов’язкова кураторська година">Обов’язкова кураторська година</option>
+              </select>
+            </div>
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+              <input type="checkbox" id="ms-cur-hr" /> <span>Кураторська година</span>
+            </label>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <div><label>Аудиторія / посилання</label><input id="ms-room" class="form-control" style="width:100%;" placeholder="Б-204 / https://..." /></div>
+              <div><label>Викладач / Куратор</label><input id="ms-teacher" class="form-control" style="width:100%;" placeholder="ПІБ" /></div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-default btn-sm modal-cancel">Скасувати</button>
+            <button type="submit" class="btn btn-success btn-sm">Зберегти в розклад</button>
+          </div>
+        </form>
+      </div>
+    `;
+    document.body.appendChild(backdrop);
+    const close = () => backdrop.remove();
+    backdrop.querySelector('.modal-close').addEventListener('click', close);
+    backdrop.querySelector('.modal-cancel').addEventListener('click', close);
+
+    backdrop.querySelector('#m4-modal-sch-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const isCur = backdrop.querySelector('#ms-cur-hr').checked;
+      const item = {
+        id: 'sc-' + Date.now(),
+        group_code: backdrop.querySelector('#ms-grp').value,
+        lesson_date: backdrop.querySelector('#ms-date').value,
+        pair_no: Number(backdrop.querySelector('#ms-pair').value) || 1,
+        discipline_name: isCur ? 'Обов’язкова кураторська година' : backdrop.querySelector('#ms-disc').value,
+        is_curator_hour: isCur,
+        room_or_link: backdrop.querySelector('#ms-room').value.trim(),
+        teacher_name: backdrop.querySelector('#ms-teacher').value.trim()
+      };
+      state.schedule.push(item);
+      if (window.db) await window.db.from('schedule').insert(item);
+      window.UXCore.showToast('success', 'Заняття призначено', `${item.lesson_date}, пара ${item.pair_no} (${item.group_code}).`);
+      close();
+      if (typeof onSaved === 'function') onSaved();
     });
   }
 
