@@ -319,6 +319,8 @@
         'm6-2': { group: 'm6', handler: 'M6Exams.renderStatements' }
       };
 
+      let navDelayTimer = null;
+
       function renderDashboard() {
         const viewport = document.getElementById('module-viewport');
         if (!viewport) return;
@@ -376,23 +378,41 @@
         }
 
         const viewport = document.getElementById('module-viewport');
-        if (key === 'dashboard') {
-          renderDashboard();
-          return;
+        if (navDelayTimer) {
+          clearTimeout(navDelayTimer);
+          navDelayTimer = null;
         }
 
-        const handler = resolveHandler(meta.handler);
-        if (typeof handler === 'function') {
-          handler(viewport);
-        } else if (viewport) {
-          viewport.innerHTML = `
-            <div class="box box-primary">
-              <div class="box-body">
-                <p style="margin: 0; color: #555;">Модуль не завантажено.</p>
-              </div>
-            </div>
-          `;
+        document.body.style.cursor = 'wait';
+        if (viewport) {
+          viewport.style.opacity = '0.55';
         }
+
+        navDelayTimer = setTimeout(() => {
+          navDelayTimer = null;
+          document.body.style.cursor = '';
+          if (viewport) {
+            viewport.style.opacity = '1';
+          }
+
+          if (key === 'dashboard') {
+            renderDashboard();
+            return;
+          }
+
+          const handler = resolveHandler(meta.handler);
+          if (typeof handler === 'function') {
+            handler(viewport);
+          } else if (viewport) {
+            viewport.innerHTML = `
+              <div class="box box-primary">
+                <div class="box-body">
+                  <p style="margin: 0; color: #555;">Модуль не завантажено.</p>
+                </div>
+              </div>
+            `;
+          }
+        }, 1000);
       }
 
       window.navigateTo = navigateTo;
