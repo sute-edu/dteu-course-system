@@ -320,6 +320,7 @@
       };
 
       let navDelayTimer = null;
+      let currentRouteKey = null;
 
       function renderDashboard() {
         const viewport = document.getElementById('module-viewport');
@@ -383,26 +384,18 @@
           navDelayTimer = null;
         }
 
-        // Головна сторінка (#dashboard) відкривається миттєво без затримки
-        if (key === 'dashboard') {
+        const isReturningToDashboard = key === 'dashboard' && currentRouteKey !== null && currentRouteKey !== 'dashboard';
+        currentRouteKey = key;
+
+        const renderTarget = () => {
           document.body.style.cursor = '';
           if (viewport) {
             viewport.style.opacity = '1';
           }
-          renderDashboard();
-          return;
-        }
 
-        document.body.style.cursor = 'wait';
-        if (viewport) {
-          viewport.style.opacity = '0.55';
-        }
-
-        navDelayTimer = setTimeout(() => {
-          navDelayTimer = null;
-          document.body.style.cursor = '';
-          if (viewport) {
-            viewport.style.opacity = '1';
+          if (key === 'dashboard') {
+            renderDashboard();
+            return;
           }
 
           const handler = resolveHandler(meta.handler);
@@ -417,7 +410,22 @@
               </div>
             `;
           }
-        }, 1000);
+        };
+
+        // 1-секундна затримка лише при поверненні на головну (#dashboard) з іншої сторінки
+        if (isReturningToDashboard) {
+          document.body.style.cursor = 'wait';
+          if (viewport) {
+            viewport.style.opacity = '0.55';
+          }
+          navDelayTimer = setTimeout(() => {
+            navDelayTimer = null;
+            renderTarget();
+          }, 1000);
+          return;
+        }
+
+        renderTarget();
       }
 
       window.navigateTo = navigateTo;
