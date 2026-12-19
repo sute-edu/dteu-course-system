@@ -383,6 +383,16 @@
           navDelayTimer = null;
         }
 
+        // Головна сторінка (#dashboard) відкривається миттєво без затримки
+        if (key === 'dashboard') {
+          document.body.style.cursor = '';
+          if (viewport) {
+            viewport.style.opacity = '1';
+          }
+          renderDashboard();
+          return;
+        }
+
         document.body.style.cursor = 'wait';
         if (viewport) {
           viewport.style.opacity = '0.55';
@@ -393,11 +403,6 @@
           document.body.style.cursor = '';
           if (viewport) {
             viewport.style.opacity = '1';
-          }
-
-          if (key === 'dashboard') {
-            renderDashboard();
-            return;
           }
 
           const handler = resolveHandler(meta.handler);
