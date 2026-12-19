@@ -5,20 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ІАС «ДТЕУ: Відкритий шлях» — Державний торговельно-економічний університет</title>
 
-  <!-- Шрифт Roboto (400, 500, 700) -->
+  <!-- Шрифти Nunito та Roboto -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" />
 
   <!-- Іконографіка FontAwesome 6 -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
 
-  <!-- Локальні стилі ядра (Крок 0) -->
+  <!-- Локальні стилі ядра -->
   <link rel="stylesheet" href="css/design-system.css" />
   <link rel="stylesheet" href="css/id-card.css" />
   <link rel="stylesheet" href="css/print-dstu.css" />
 
-  <!-- CDN-бібліотеки: Supabase, JsBarcode, html2canvas, jsPDF, QRCode.js -->
+  <!-- CDN-бібліотеки -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
@@ -26,7 +26,6 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 
   <style>
-    /* Додаткові локальні стилі оболонки SPA (узгоджені з design-system.css) */
     @keyframes statusPulse {
       0% { transform: scale(1); opacity: 1; }
       50% { transform: scale(1.25); opacity: 0.7; }
@@ -36,53 +35,18 @@
       animation: statusPulse 2s infinite;
     }
 
-    .sidebar-store-buttons {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      width: 100%;
-    }
-    .store-btn {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      padding: 6px 8px;
-      border-radius: 3px;
-      background-color: rgba(255, 255, 255, 0.14);
-      border: 1px solid rgba(255, 255, 255, 0.25);
-      color: #FFFFFF;
-      font-size: 11px;
-      font-weight: 600;
-      text-decoration: none;
-      transition: background-color 0.2s ease;
-    }
-    .store-btn:hover {
-      background-color: rgba(255, 255, 255, 0.25);
-      color: #FFFFFF;
-      text-decoration: none;
-    }
-    .app-wrapper.sidebar-collapsed .sidebar-store-buttons {
-      display: none;
-    }
-
-    .header-emblem {
-      height: 28px;
-      width: auto;
-      flex-shrink: 0;
-    }
     .profile-dropdown {
       position: relative;
     }
     .profile-menu {
       position: absolute;
-      top: calc(100% + 6px);
+      top: calc(100% + 10px);
       right: 0;
-      width: 260px;
+      width: 250px;
       background: #FFFFFF;
-      border: 1px solid #D2D6DE;
-      border-top: 3px solid #3C8DBC;
-      border-radius: 3px;
+      border: 1px solid #E3E6F0;
+      border-top: 3px solid #4E73DF;
+      border-radius: 4px;
       box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
       padding: 12px;
       z-index: 1500;
@@ -92,100 +56,49 @@
       display: block;
     }
 
-    /* Картки-лічильники Дашборду Сектору */
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 14px;
-      margin-bottom: 16px;
-    }
-    .kpi-card {
-      background: #FFFFFF;
-      border: 1px solid #D2D6DE;
-      border-top: 3px solid #3C8DBC;
-      border-radius: 3px;
-      padding: 14px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      box-shadow: 0 1px 1px rgba(0, 0, 0, 0.06);
-    }
-    .kpi-card.kpi-success { border-top-color: #00A65A; }
-    .kpi-card.kpi-warning { border-top-color: #F39C12; }
-    .kpi-card.kpi-danger  { border-top-color: #DD4B39; }
-    .kpi-card.kpi-sidebar { border-top-color: #4E73DF; }
-    .kpi-value {
-      font-size: 24px;
-      font-weight: 700;
-      color: #2C3E50;
-      line-height: 1.1;
-      margin-bottom: 4px;
-    }
-    .kpi-label {
-      font-size: 12px;
-      color: #666666;
-      font-weight: 500;
-    }
-    .kpi-icon {
-      width: 44px;
-      height: 44px;
-      border-radius: 50%;
-      background-color: #F4F6F9;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 18px;
-      color: #3C8DBC;
-      flex-shrink: 0;
-    }
-    .kpi-success .kpi-icon { color: #00A65A; background: rgba(0, 166, 90, 0.1); }
-    .kpi-warning .kpi-icon { color: #F39C12; background: rgba(243, 156, 18, 0.1); }
-    .kpi-danger  .kpi-icon { color: #DD4B39; background: rgba(221, 75, 57, 0.1); }
-    .kpi-sidebar .kpi-icon { color: #4E73DF; background: rgba(78, 115, 223, 0.1); }
-
     .nav-caret {
       margin-left: auto;
-      font-size: 11px;
+      font-size: 10px;
+      color: rgba(255, 255, 255, 0.65);
       transition: transform 0.2s ease;
     }
     .sidebar-item.open > a .nav-caret {
       transform: rotate(90deg);
+      color: #FFFFFF;
     }
   </style>
 </head>
 <body>
   <div class="app-wrapper" id="app-wrapper">
     <!-- ====================================================================
-         ЛІВИЙ ФІКСОВАНИЙ САЙДБАР (240px, #4E73DF)
+         ЛІВИЙ ФІКСОВАНИЙ САЙДБАР (225px, #4E73DF)
          ==================================================================== -->
     <aside class="main-sidebar" id="main-sidebar" aria-label="Головна навігація">
-      <!-- Верхній бренд-блок із білим монохромним гербом ДТЕУ -->
-      <a href="#dashboard" class="sidebar-brand" data-route="dashboard">
+      <!-- Один відцентрований білий монохромний герб ДТЕУ (68px) -->
+      <a href="#dashboard" class="sidebar-brand" data-route="dashboard" title="Державний торговельно-економічний університет">
         <img
           src="assets/emblem-dteu.png"
           alt="Герб ДТЕУ"
-          style="filter: brightness(0) invert(1);"
           onerror="this.style.display='none'; document.getElementById('fallback-emblem-sidebar').style.display='block';"
         />
         <svg
           id="fallback-emblem-sidebar"
-          style="display: none; height: 34px; width: 34px; flex-shrink: 0;"
+          style="display: none; height: 68px; width: 68px;"
           viewBox="0 0 64 64"
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
           aria-hidden="true"
         >
-          <path d="M32 4L10 12v18c0 14.5 9.4 26.8 22 30 12.6-3.2 22-15.5 22-30V12L32 4z" stroke="#FFFFFF" stroke-width="3" fill="rgba(255,255,255,0.12)"/>
-          <path d="M32 16v28M22 24h20M26 36h12" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+          <path d="M32 4L10 12v18c0 14.5 9.4 26.8 22 30 12.6-3.2 22-15.5 22-30V12L32 4z" stroke="#FFFFFF" stroke-width="2.5" fill="rgba(255,255,255,0.12)"/>
+          <path d="M32 16v28M22 24h20M26 36h12" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"/>
         </svg>
-        <span class="sidebar-brand-text">ІАС «ДТЕУ: ВІДКРИТИЙ ШЛЯХ»</span>
       </a>
 
       <!-- Навігаційне меню -->
       <ul class="sidebar-nav" id="sidebar-nav">
         <li class="sidebar-item active" data-route-group="dashboard">
           <a href="#dashboard" data-route="dashboard">
-            <span class="nav-icon"><i class="fa-solid fa-gauge-high"></i></span>
+            <span class="nav-icon"><i class="fa-solid fa-house"></i></span>
             <span class="nav-label">ГОЛОВНА</span>
           </a>
         </li>
@@ -193,7 +106,7 @@
         <li class="sidebar-divider"></li>
         <li class="sidebar-group-header">СЕРВІСИ</li>
 
-        <!-- ПІДСИСТЕМА 1 -->
+        <!-- 1. КАДРОВИЙ ОБЛІК -->
         <li class="sidebar-item has-submenu" data-route-group="m1">
           <a href="javascript:void(0)" class="submenu-toggle">
             <span class="nav-icon"><i class="fa-solid fa-users-gear"></i></span>
@@ -206,7 +119,7 @@
           </ul>
         </li>
 
-        <!-- ПІДСИСТЕМА 2 -->
+        <!-- 2. ПРИЙМАЛЬНА КОМІСІЯ -->
         <li class="sidebar-item has-submenu" data-route-group="m2">
           <a href="javascript:void(0)" class="submenu-toggle">
             <span class="nav-icon"><i class="fa-solid fa-file-signature"></i></span>
@@ -220,7 +133,7 @@
           </ul>
         </li>
 
-        <!-- ПІДСИСТЕМА 3 -->
+        <!-- 3. КОНТИНГЕНТ ТА КВИТКИ -->
         <li class="sidebar-item has-submenu" data-route-group="m3">
           <a href="javascript:void(0)" class="submenu-toggle">
             <span class="nav-icon"><i class="fa-solid fa-id-card"></i></span>
@@ -236,7 +149,7 @@
           </ul>
         </li>
 
-        <!-- ПІДСИСТЕМА 4 -->
+        <!-- 4. НАВЧАЛЬНІ ПЛАНИ ТА СДО -->
         <li class="sidebar-item has-submenu" data-route-group="m4">
           <a href="javascript:void(0)" class="submenu-toggle">
             <span class="nav-icon"><i class="fa-solid fa-book-open-reader"></i></span>
@@ -250,11 +163,11 @@
           </ul>
         </li>
 
-        <!-- ПІДСИСТЕМА 5 -->
+        <!-- 5. ЖУРНАЛ ТА КАНЦЕЛЯРІЯ -->
         <li class="sidebar-item has-submenu" data-route-group="m5">
           <a href="javascript:void(0)" class="submenu-toggle">
             <span class="nav-icon"><i class="fa-solid fa-clipboard-list"></i></span>
-            <span class="nav-label">5. ЖУРНАЛ, МОНІТОРИНГ ТА КАНЦЕЛЯРІЯ</span>
+            <span class="nav-label">5. ЖУРНАЛ ТА КАНЦЕЛЯРІЯ</span>
             <i class="fa-solid fa-chevron-right nav-caret"></i>
           </a>
           <ul class="sidebar-submenu">
@@ -265,7 +178,7 @@
           </ul>
         </li>
 
-        <!-- ПІДСИСТЕМА 6 -->
+        <!-- 6. ПІДСУМКОВА АТЕСТАЦІЯ -->
         <li class="sidebar-item has-submenu" data-route-group="m6">
           <a href="javascript:void(0)" class="submenu-toggle">
             <span class="nav-icon"><i class="fa-solid fa-graduation-cap"></i></span>
@@ -277,26 +190,13 @@
             <li><a href="#m6-2" data-route="m6-2">Екзаменаційні відомості</a></li>
           </ul>
         </li>
-
-        <li class="sidebar-divider"></li>
-        <li class="sidebar-group-header">МОБІЛЬНИЙ РОЗКЛАД</li>
       </ul>
 
-      <!-- Нижній блок сайдбара: кнопки застосунків, живий годинник та кнопка згортання -->
+      <!-- Нижній блок сайдбара -->
       <div class="sidebar-footer">
-        <div class="sidebar-store-buttons">
-          <a href="https://play.google.com" target="_blank" rel="noopener" class="store-btn">
-            <i class="fa-brands fa-google-play"></i> Google Play
-          </a>
-          <a href="https://www.apple.com/app-store/" target="_blank" rel="noopener" class="store-btn">
-            <i class="fa-brands fa-apple"></i> App Store
-          </a>
-        </div>
-
         <div class="sidebar-clock" id="sidebar-live-clock">
-          18 ГРУДНЯ 2026 Р. О 20:00:00 GMT+2
+          19 ГРУДНЯ 2026 Р. О 10:00:00 GMT+2
         </div>
-
         <button type="button" class="btn-sidebar-toggle" id="btn-sidebar-collapse" title="Згорнути / розгорнути меню" aria-label="Згорнути меню">
           <i class="fa-solid fa-chevron-left"></i>
         </button>
@@ -304,45 +204,27 @@
     </aside>
 
     <!-- ====================================================================
-         ОСНОВНА ПРАВА ОБЛАСТЬ (Топ-хедер + Контент + Футер)
+         ОСНОВНА ПРАВА ОБЛАСТЬ (Топ-хедер 64px + Контент #F8F9FC + Футер)
          ==================================================================== -->
     <div class="main-area">
-      <!-- Верхній білий хедер (52px) -->
+      <!-- Верхня біла панель (64px) -->
       <header class="main-header">
         <div class="header-left">
           <button type="button" class="btn-hamburger" id="btn-hamburger" aria-label="Перемкнути меню">
             <i class="fa-solid fa-bars"></i>
           </button>
-
-          <img
-            src="assets/emblem-dteu.png"
-            alt="ДТЕУ"
-            class="header-emblem"
-            onerror="this.style.display='none'; document.getElementById('fallback-emblem-header').style.display='block';"
-          />
-          <svg
-            id="fallback-emblem-header"
-            style="display: none; height: 28px; width: 28px; flex-shrink: 0;"
-            viewBox="0 0 64 64"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            aria-hidden="true"
-          >
-            <path d="M32 4L10 12v18c0 14.5 9.4 26.8 22 30 12.6-3.2 22-15.5 22-30V12L32 4z" stroke="#2C3E50" stroke-width="3.5" fill="#ECF0F5"/>
-            <path d="M32 16v28M22 24h20M26 36h12" stroke="#4E73DF" stroke-width="3.5" stroke-linecap="round"/>
-          </svg>
-
           <div class="header-university-title">
             Державний торговельно-економічний університет
           </div>
         </div>
 
         <div class="header-right">
-          <!-- Індикатор підключення до Supabase -->
-          <div class="status-feedback" id="db-status-indicator" title="Статус підключення до Supabase" style="cursor: pointer;" onclick="window.checkSupabaseConnection()">
+          <!-- Статус підключення до Supabase -->
+          <button type="button" class="header-item-btn" id="db-status-indicator" title="Перевірити з'єднання з Supabase" onclick="window.checkSupabaseConnection()">
+            <i class="fa-regular fa-envelope" style="font-size: 14px;"></i>
             <span class="status-dot status-dot-pulse" id="db-status-dot"></span>
             <span id="db-status-text">Зворотній зв'язок</span>
-          </div>
+          </button>
 
           <!-- Перемикач мови -->
           <select class="header-lang-select" id="header-lang-select" aria-label="Вибір мови">
@@ -350,20 +232,21 @@
             <option value="en">English</option>
           </select>
 
-          <!-- Випадаюче меню профілю та перемикання ролі -->
+          <!-- Профіль користувача -->
           <div class="profile-dropdown">
             <div class="header-profile" id="profile-toggle-btn">
-              <i class="fa-regular fa-circle-user" style="font-size: 17px; color: #4E73DF;"></i>
-              <div style="line-height: 1.15;">
-                <div id="header-user-name" style="font-size: 12.5px;">Ісіков Я. А.</div>
-                <div id="header-user-role" style="font-size: 10.5px; font-weight: 500; color: #666;">Старший студент-куратор</div>
-              </div>
-              <i class="fa-solid fa-caret-down" style="font-size: 11px; color: #888;"></i>
+              <span id="header-user-name">Ісіков Я. А.</span>
+              <span class="header-avatar">
+                <i class="fa-solid fa-user"></i>
+              </span>
             </div>
 
             <div class="profile-menu" id="profile-menu">
-              <div style="margin-bottom: 8px; font-size: 12px; color: #666;">
-                Активна роль у системі (RBAC):
+              <div style="margin-bottom: 6px; font-size: 12px; font-weight: 600; color: #3A3B45;" id="header-user-role">
+                Старший студент-куратор
+              </div>
+              <div style="margin-bottom: 8px; font-size: 11px; color: #858796;">
+                Перемкнути активну роль (RBAC):
               </div>
               <select id="header-role-select" class="form-control" style="width: 100%; margin-bottom: 10px;">
                 <option value="senior_curator">Старший студент-куратор</option>
@@ -380,9 +263,8 @@
         </div>
       </header>
 
-      <!-- Робоча область (#ECF0F5) -->
+      <!-- Робоча область (#F8F9FC) -->
       <main class="content-wrapper">
-        <!-- Контейнер активного модуля -->
         <section id="module-viewport"></section>
       </main>
 
@@ -393,20 +275,15 @@
     </div>
   </div>
 
-  <!-- Контейнер спливаючих сповіщень (Toast) -->
+  <!-- Контейнери для Toast та модальних вікон -->
   <div id="toast-container" class="toast-container"></div>
-
-  <!-- Контейнер для модальних вікон -->
   <div id="modal-root"></div>
 
-  <!-- ====================================================================
-       ЛОКАЛЬНІ СКРИПТИ ЯДРА ТА МОДУЛІВ
-       ==================================================================== -->
+  <!-- Локальні скрипти ядра та модулів -->
   <script src="js/ux-core.js"></script>
   <script src="js/supabase-client.js"></script>
   <script src="js/doc-generators.js"></script>
 
-  <!-- Підключення модулів Підсистем 1–6 -->
   <script src="js/modules/m1-curators.js"></script>
   <script src="js/modules/m2-admissions.js"></script>
   <script src="js/modules/m3-contingent.js"></script>
@@ -414,9 +291,7 @@
   <script src="js/modules/m5-journal-sed.js"></script>
   <script src="js/modules/m6-exams.js"></script>
 
-  <!-- ====================================================================
-       SPA-РОУТЕР ТА ІНІЦІАЛІЗАЦІЯ ОБОЛОНКИ
-       ==================================================================== -->
+  <!-- SPA-роутер та ініціалізація оболонки -->
   <script>
     (function () {
       'use strict';
@@ -447,7 +322,26 @@
       function renderDashboard() {
         const viewport = document.getElementById('module-viewport');
         if (!viewport) return;
-        viewport.innerHTML = '';
+
+        viewport.innerHTML = `
+          <div class="welcome-alert" id="welcome-alert">
+            <span><i class="fa-solid fa-circle-check" style="margin-right: 6px;"></i> Привіт, Ісіков Ярослав Андрійович.</span>
+            <button type="button" class="welcome-alert-close" aria-label="Закрити" onclick="document.getElementById('welcome-alert').remove();">&times;</button>
+          </div>
+
+          <div class="welcome-card">
+            <h1>Вітаємо!</h1>
+            <p>
+              <strong>ІАС «ДТЕУ: Відкритий шлях»</strong> — робоче середовище Сектору студентського кураторства та супроводу слухачів підготовчого відділення (нульового курсу).
+            </p>
+            <p>
+              Система забезпечує централізований кадровий облік кураторів, прийом і верифікацію заяв вступників, формування навчальних груп, ведення особових справ, адміністрування державних грантів, генерацію студентських квитків, облік відвідуваності, електронний документообіг та проведення підсумкової атестації.
+            </p>
+            <p>
+              Для переходу до потрібного розділу скористайтеся навігаційним меню ліворуч.
+            </p>
+          </div>
+        `;
       }
 
       function resolveHandler(path) {
@@ -460,7 +354,7 @@
         const meta = ROUTES[key];
         window.location.hash = key;
 
-        // Активний стан пунктів меню (акордеон)
+        // Акордеон: згортаємо всі інші відкриті розділи
         document.querySelectorAll('.sidebar-item').forEach((item) => {
           item.classList.remove('active');
           if (item.getAttribute('data-route-group') !== meta.group) {
@@ -504,12 +398,10 @@
       window.navigateTo = navigateTo;
 
       document.addEventListener('DOMContentLoaded', () => {
-        // Живий годинник у нижній частині сайдбара
         if (window.UXCore && typeof window.UXCore.startLiveClock === 'function') {
           window.UXCore.startLiveClock('sidebar-live-clock');
         }
 
-        // Згортання сайдбара (<) та кнопка гамбургер
         const wrapper = document.getElementById('app-wrapper');
         const btnCollapse = document.getElementById('btn-sidebar-collapse');
         const btnHamburger = document.getElementById('btn-hamburger');
@@ -522,6 +414,13 @@
         if (btnHamburger) {
           btnHamburger.addEventListener('click', () => {
             if (window.innerWidth <= 768) {
+              wrapper.classList.toggle('sidebar-mobile-open');
+            } else {
+              wrapper.classList.toggle('sidebar-collapsed');
+            }
+          });
+        }
+
         // Розгортання підменю (класичний акордеон)
         document.querySelectorAll('.submenu-toggle').forEach((toggle) => {
           toggle.addEventListener('click', () => {
@@ -542,8 +441,7 @@
           const link = e.target.closest('[data-route]');
           if (!link) return;
           e.preventDefault();
-          const route = link.getAttribute('data-route');
-          navigateTo(route);
+          navigateTo(link.getAttribute('data-route'));
           if (window.innerWidth <= 768) {
             wrapper.classList.remove('sidebar-mobile-open');
           }
@@ -573,7 +471,6 @@
           });
         }
 
-        // Початковий роут
         const initialRoute = (window.location.hash || '#dashboard').replace('#', '');
         navigateTo(initialRoute);
       });
