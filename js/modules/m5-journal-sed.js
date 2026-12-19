@@ -84,160 +84,376 @@ window.M5JournalSed = (function () {
   }
 
   /* ========================================================================
-   * МОДУЛЬ 5.1: ЕЛЕКТРОННИЙ ЖУРНАЛ ТА ЗВЕДЕНА ТИЖНЕВА КАРТКА ВІДВІДУВАНОСТІ
+   * АКТИ, ДОПОВІДНІ ТА ПОДАННЯ (ЧИСТИЙ СТАРТ БЕЗ АВТОВИБОРУ)
    * ======================================================================== */
-  function renderJournal(container) {
+  function renderActs(container) {
     if (!container) return;
+    const isCreating = Boolean(state.actsCreating);
+    const docs = state.sedDocs.filter((d) => ['Акт', 'Доповідна записка', 'Подання'].includes(d.doc_type));
 
     container.innerHTML = `
-      <ul class="nav-tabs" id="m5-j-tabs">
-        <li class="${state.journalTab === 'matrix' ? 'active' : ''}">
-          <a href="javascript:void(0)" data-tab="matrix"><i class="fa-solid fa-table-cells"></i> Електронний журнал групи</a>
-        </li>
-        <li class="${state.journalTab === 'weekly' ? 'active' : ''}">
-          <a href="javascript:void(0)" data-tab="weekly"><i class="fa-solid fa-clipboard-check"></i> Зведена щотижнева картка відвідуваності</a>
-        </li>
-      </ul>
-      <div id="m5-journal-body"></div>
+      <div class="toolbar">
+        <button type="button" class="btn btn-success btn-sm" id="btn-act-open-form">
+          <i class="fa-solid fa-plus"></i> Створити документ
+        </button>
+      </div>
+
+      ${isCreating ? `
+        <div class="box box-primary">
+          <div class="box-header">
+            <h3 class="box-title"><i class="fa-solid fa-file-pen"></i> Новий документ</h3>
+            <button type="button" class="btn btn-default btn-sm" id="btn-act-cancel-form">Закрити форму</button>
+          </div>
+          <div class="box-body">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:12px;">
+              <div>
+                <label>Тип документа</label>
+                <select id="act-type" class="form-control" style="width:100%;">
+                  <option value="Акт">Акт про невідвідування</option>
+                  <option value="Доповідна записка">Доповідна записка</option>
+                  <option value="Подання">Подання на відрахування</option>
+                </select>
+              </div>
+              <div>
+                <label>Група</label>
+                <select id="act-group" class="form-control" style="width:100%;">
+                  <option value="">— Оберіть групу —</option>
+                  <option value="ПВ-01-Д">ПВ-01-Д</option>
+                  <option value="ПВ-02-З">ПВ-02-З</option>
+                </select>
+              </div>
+              <div>
+                <label>Слухач</label>
+                <select id="act-student" class="form-control" style="width:100%;">
+                  <option value="">— Оберіть слухача —</option>
+                  ${state.students.map((s) => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.full_name)} (${escapeHtml(s.group_code)})</option>`).join('')}
+                </select>
+              </div>
+            </div>
+            <label>Текст документа</label>
+            <textarea id="act-text" class="form-control" style="width:100%;height:140px;padding:10px;font-family:'Times New Roman',serif;font-size:13px;" placeholder="Оберіть тип, групу та слухача або введіть текст документа..."></textarea>
+            <div style="display:flex;gap:8px;margin-top:12px;">
+              <button type="button" class="btn btn-success btn-sm" id="btn-act-save"><i class="fa-solid fa-floppy-disk"></i> Зберегти</button>
+              <button type="button" class="btn btn-default btn-sm" id="btn-act-word"><i class="fa-solid fa-file-word"></i> Експорт у Word</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-act-sed"><i class="fa-solid fa-paper-plane"></i> Передати в Канцелярію</button>
+            </div>
+          </div>
+        </div>
+      ` : ''}
+
+      <div class="box box-default">
+        <div class="box-header">
+          <h3 class="box-title">Реєстр створених документів (${docs.length})</h3>
+        </div>
+        <div class="box-body" style="padding:8px;">
+          <table class="table table-bordered" style="font-size:12px;">
+            <thead><tr><th>Індекс</th><th>Дата</th><th>Вид документа</th><th>Заголовок</th><th>Статус</th></tr></thead>
+            <tbody>
+              ${docs.length === 0
+                ? '<tr><td colspan="5" style="text-align:center;color:#777;padding:16px;">Створених документів ще немає.</td></tr>'
+                : docs.map((d) => {
+                  const st = SED_STATUS_META[d.status] || SED_STATUS_META.draft;
+                  return `<tr><td><strong>${escapeHtml(d.reg_index)}</strong></td><td>${formatDateUA(d.doc_date)}</td><td>${escapeHtml(d.doc_type)}</td><td>${escapeHtml(d.title)}</td><td><span class="badge ${st.badge}">${st.label}</span></td></tr>`;
+                }).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
     `;
 
-    container.querySelectorAll('#m5-j-tabs a[data-tab]').forEach((a) => {
-      a.addEventListener('click', () => {
-        state.journalTab = a.getAttribute('data-tab');
-        renderJournal(container);
+    document.getElementById('btn-act-open-form').addEventListener('click', () => {
+      state.actsCreating = true;
+      renderActs(container);
+    });
+    document.getElementById('btn-act-cancel-form')?.addEventListener('click', () => {
+      state.actsCreating = false;
+      renderActs(container);
+    });
+
+    if (!isCreating) return;
+
+    const saveAct = (status) => {
+      const type = document.getElementById('act-type').value;
+      const sid = document.getElementById('act-student').value;
+      const st = state.students.find((x) => x.id === sid);
+      const bodyText = document.getElementById('act-text').value.trim();
+      const newDoc = {
+        id: 'doc-' + Date.now(),
+        reg_index: `04-12/${Math.floor(100 + Math.random() * 899)}-27`,
+        doc_date: new Date().toISOString().slice(0, 10),
+        doc_type: type,
+        title: `${type}${st ? `: ${st.full_name} (${st.group_code})` : ''}`,
+        recipient: 'Підготовче відділення ДТЕУ',
+        signer: 'Завідувач Підготовчого відділення ДТЕУ',
+        deadline: '',
+        status: status,
+        body_text: bodyText,
+        file_url: '',
+        signed_file_url: '',
+        group_code: st ? st.group_code : document.getElementById('act-group').value
+      };
+      state.sedDocs.unshift(newDoc);
+      state.actsCreating = false;
+      window.UXCore.showToast('success', 'Збережено', `Документ ${newDoc.reg_index} додано до реєстру.`);
+      renderActs(container);
+    };
+
+    document.getElementById('btn-act-save').addEventListener('click', () => saveAct('draft'));
+    document.getElementById('btn-act-sed').addEventListener('click', () => saveAct('review'));
+    document.getElementById('btn-act-word').addEventListener('click', () => {
+      const type = document.getElementById('act-type').value;
+      const text = document.getElementById('act-text').value.trim();
+      window.DocGenerators.exportDstuDocument({
+        title: type.toUpperCase(),
+        docNumber: `04-12/${Math.floor(100 + Math.random() * 899)}-27`,
+        docDate: new Date().toISOString().slice(0, 10),
+        bodyHtml: `<p>${escapeHtml(text).replace(/\n/g, '<br>')}</p>`,
+        approverTitle: 'Завідувач Підготовчого відділення ДТЕУ',
+        signerTitle: 'Старший студент-куратор'
+      });
+    });
+  }
+
+  /* ========================================================================
+   * КАНЦЕЛЯРІЯ (ФОРМАТ СТВОРЕННЯ ЛИСТА GMAIL / OUTLOOK WEB)
+   * ======================================================================== */
+  function renderSed(container) {
+    if (!container) return;
+
+    const filteredDocs = state.sedDocs.filter((d) => {
+      if (state.sedFolder !== 'all' && d.status !== state.sedFolder) return false;
+      if (state.sedSearch) {
+        const hay = `${d.reg_index} ${d.title} ${d.recipient} ${d.signer} ${d.doc_type}`.toLowerCase();
+        if (!hay.includes(state.sedSearch.toLowerCase())) return false;
+      }
+      return true;
+    });
+
+    const activeDoc = state.sedDocs.find((d) => d.id === state.sedSelectedDocId) || filteredDocs[0] || null;
+    const isComposing = Boolean(state.sedComposeMode);
+    const isExpanded = Boolean(state.sedComposeExpanded);
+
+    container.innerHTML = `
+      <div class="outlook-split-view" style="${isExpanded ? 'grid-template-columns: 1fr;' : ''}">
+        ${!isExpanded ? `
+        <div class="outlook-folders">
+          <button type="button" class="btn btn-primary btn-sm" id="btn-sed-new" style="width:100%;margin-bottom:8px;background:#4E73DF;border-color:#224ABE;">
+            <i class="fa-solid fa-plus"></i> Новий документ
+          </button>
+          ${SED_FOLDERS.map((f) => {
+            const cnt = f.key === 'all' ? state.sedDocs.length : state.sedDocs.filter((d) => d.status === f.key).length;
+            return `
+              <div class="outlook-folder-item ${state.sedFolder === f.key ? 'active' : ''}" data-folder="${f.key}">
+                <span><i class="fa-solid ${f.icon}" style="width:16px;"></i> ${f.label}</span>
+                <span class="badge ${f.key === 'returned' && cnt > 0 ? 'badge-danger' : 'badge-default'}" style="font-size:10px;">${cnt}</span>
+              </div>
+            `;
+          }).join('')}
+        </div>
+
+        <div class="outlook-list">
+          <div style="padding:8px;border-bottom:1px solid #EEE;background:#FAFAFA;">
+            <input type="text" id="sed-search" class="form-control" style="width:100%;height:30px;" placeholder="Пошук: індекс, заголовок, підписант..." value="${escapeHtml(state.sedSearch)}" />
+          </div>
+          ${filteredDocs.length === 0 ? '<div style="padding:18px;text-align:center;color:#888;">У цій папці документів немає.</div>' :
+            filteredDocs.map((d) => {
+              const st = SED_STATUS_META[d.status] || SED_STATUS_META.draft;
+              return `
+                <div class="outlook-doc-card ${!isComposing && activeDoc && activeDoc.id === d.id ? 'active' : ''}" data-id="${escapeHtml(d.id)}">
+                  <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;margin-bottom:3px;">
+                    <span><strong>${escapeHtml(d.reg_index)}</strong> • ${escapeHtml(d.doc_type)}</span>
+                    <span class="badge ${st.badge}" style="font-size:9.5px;">${st.label}</span>
+                  </div>
+                  <div style="font-weight:700;font-size:12.5px;color:#2C3E50;margin-bottom:3px;">${escapeHtml(d.title)}</div>
+                  <div style="font-size:11px;color:#666;display:flex;justify-content:space-between;">
+                    <span>Кому: ${escapeHtml(d.recipient)}</span>
+                    <span>${d.file_url || d.signed_file_url ? '📎' : ''} ${formatDateUA(d.doc_date)}</span>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+        </div>
+        ` : ''}
+
+        <div class="outlook-reading-pane" style="padding:0;display:flex;flex-direction:column;">
+          ${isComposing ? renderSedComposePaneHtml() : `<div style="padding:16px;">${activeDoc ? renderSedReadingPaneHtml(activeDoc) : '<p style="color:#777;">Оберіть документ зі списку для перегляду.</p>'}</div>`}
+        </div>
+      </div>
+    `;
+
+    container.querySelectorAll('.outlook-folder-item').forEach((el) => {
+      el.addEventListener('click', () => {
+        state.sedFolder = el.getAttribute('data-folder');
+        state.sedComposeMode = false;
+        state.sedComposeExpanded = false;
+        renderSed(container);
       });
     });
 
-    const body = document.getElementById('m5-journal-body');
-    if (state.journalTab === 'matrix') {
-      renderJournalMatrix(body);
-    } else {
-      renderWeeklyCard(body);
+    document.getElementById('sed-search')?.addEventListener('input', (e) => {
+      state.sedSearch = e.target.value;
+      renderSed(container);
+    });
+
+    container.querySelectorAll('.outlook-doc-card').forEach((el) => {
+      el.addEventListener('click', () => {
+        state.sedSelectedDocId = el.getAttribute('data-id');
+        state.sedComposeMode = false;
+        state.sedComposeExpanded = false;
+        renderSed(container);
+      });
+    });
+
+    document.getElementById('btn-sed-new')?.addEventListener('click', () => {
+      state.sedComposeMode = true;
+      state.sedComposeFileUrl = '';
+      state.sedComposeFileName = '';
+      renderSed(container);
+    });
+
+    if (isComposing) {
+      bindSedComposeEvents(container);
+    } else if (activeDoc) {
+      document.getElementById('sed-status-select')?.addEventListener('change', (e) => {
+        const nextStatus = e.target.value;
+        if (nextStatus === 'signing' && (!activeDoc.file_url || !activeDoc.signer)) {
+          window.UXCore.showToast('error', 'Перевірка маршруту', 'Для передачі на підпис обов’язково завантажте файл документа та вкажіть підписанта.');
+          e.target.value = activeDoc.status;
+          return;
+        }
+        activeDoc.status = nextStatus;
+        window.UXCore.showToast('success', 'Статус оновлено', `Документ переведено у «${SED_STATUS_META[nextStatus].label}».`);
+        renderSed(container);
+      });
+
+      document.getElementById('sed-upload-signed')?.addEventListener('change', async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        activeDoc.signed_file_url = URL.createObjectURL(file);
+        activeDoc.status = 'signed';
+        window.UXCore.showToast('success', 'Підписаний скан збережено', 'Документ автоматично переведено в архів.');
+        renderSed(container);
+      });
+
+      document.getElementById('btn-sed-delete')?.addEventListener('click', async () => {
+        const ok = await window.UXCore.confirmAction(`Видалити документ ${activeDoc.reg_index}?`, 'Видалення з канцелярії');
+        if (!ok) return;
+        state.sedDocs = state.sedDocs.filter((d) => d.id !== activeDoc.id);
+        state.sedSelectedDocId = null;
+        renderSed(container);
+      });
     }
   }
 
-  function renderJournalMatrix(body) {
-    const rows = state.students.filter((s) => state.selectedGroup === 'all' || s.group_code === state.selectedGroup);
-
-    body.innerHTML = `
-      <div class="toolbar">
-        <div class="toolbar-group">
-          <label>Група</label>
-          <select id="m5-j-group" class="form-control">
-            <option value="all" ${state.selectedGroup === 'all' ? 'selected' : ''}>Усі групи</option>
-            <option value="ПВ-01-Д" ${state.selectedGroup === 'ПВ-01-Д' ? 'selected' : ''}>ПВ-01-Д</option>
-            <option value="ПВ-02-З" ${state.selectedGroup === 'ПВ-02-З' ? 'selected' : ''}>ПВ-02-З</option>
-          </select>
-        </div>
-        <button type="button" class="btn btn-success btn-sm" id="btn-m5-add-date">
-          <i class="fa-solid fa-calendar-plus"></i> + Додати дату заняття
+  function renderSedComposePaneHtml() {
+    const rowStyle = 'display:flex;align-items:center;border-bottom:1px solid #EAEAEA;padding:6px 14px;gap:10px;font-size:12.5px;';
+    const inputStyle = 'flex:1;border:none;outline:none;font-size:13px;background:transparent;padding:4px 0;';
+    return `
+      <!-- Action Header (Gmail / Outlook Web) -->
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid #E2E8F0;background:#F8FAFC;">
+        <button type="button" class="btn btn-primary btn-sm" id="compose-send" style="background:#4E73DF;border-color:#224ABE;">
+          <i class="fa-solid fa-paper-plane"></i> Створити документ
         </button>
-        <div style="font-size:11.5px;color:#555;">
-          Коди: <b>Пр</b> присутній | <b>Н</b> відсутній | <b>Н/П</b> поважна | <b>Х</b> хвороба | або бал (1–12)
+        <div style="display:flex;align-items:center;gap:6px;">
+          <label class="btn btn-default btn-sm" title="Прикріпити файл" style="cursor:pointer;margin:0;">
+            <i class="fa-solid fa-paperclip"></i>
+            <input type="file" id="compose-file" style="display:none;" accept=".pdf,.doc,.docx,.xlsx,.png,.jpg" />
+          </label>
+          <button type="button" class="btn btn-default btn-sm" id="compose-link" title="Вставити посилання"><i class="fa-solid fa-link"></i></button>
+          <button type="button" class="btn btn-default btn-sm" id="compose-tpl" title="Шаблон / Підпис"><i class="fa-solid fa-signature"></i></button>
+          <button type="button" class="btn btn-default btn-sm" id="compose-discard" title="Відхилити чернетку"><i class="fa-solid fa-trash"></i></button>
+          <button type="button" class="btn btn-default btn-sm" id="compose-expand" title="Відкрити в новому вікні">
+            <i class="fa-solid ${state.sedComposeExpanded ? 'fa-down-left-and-up-right-to-center' : 'fa-up-right-from-square'}"></i>
+          </button>
         </div>
       </div>
 
-      <div class="box box-primary">
-        <div class="box-body" style="padding:0;">
-          <div class="table-responsive">
-            <table class="table table-bordered" style="font-size:12px;">
-              <thead>
-                <tr>
-                  <th class="sticky-col" style="width:36px;text-align:center;">№</th>
-                  <th class="sticky-col-2" style="min-width:210px;">ПІБ слухача</th>
-                  ${state.dates.map((d) => `<th style="min-width:90px;text-align:center;">${formatDateUA(d)}</th>`).join('')}
-                  <th style="min-width:90px;text-align:center;">Пропусків (Н)</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${rows.map((s, idx) => {
-                  const rowMarks = state.marks[s.id] || {};
-                  const absCount = getAbsencesForStudent(s.id).length;
-                  return `
-                    <tr style="${absCount >= 3 ? 'background:#FDF2F0;' : ''}">
-                      <td class="sticky-col" style="text-align:center;">${idx + 1}</td>
-                      <td class="sticky-col-2"><strong>${escapeHtml(s.full_name)}</strong></td>
-                      ${state.dates.map((d) => `
-                        <td style="text-align:center;">
-                          <div class="inline-edit-wrap">
-                            <input
-                              type="text"
-                              class="inline-input m5-mark-input"
-                              data-sid="${escapeHtml(s.id)}"
-                              data-date="${escapeHtml(d)}"
-                              value="${escapeHtml(rowMarks[d] || '')}"
-                              style="width:52px;"
-                            />
-                          </div>
-                        </td>
-                      `).join('')}
-                      <td style="text-align:center;font-weight:700;color:${absCount >= 3 ? '#DD4B39' : '#333'};">${absCount}</td>
-                    </tr>`;
-                }).join('')}
-              </tbody>
-            </table>
-          </div>
-        </div>
+      <!-- Поля адресації та реквізитів без зайвих рамок -->
+      <div style="${rowStyle}">
+        <span style="width:95px;color:#666;font-weight:600;">Кому:</span>
+        <input id="compose-recipient" style="${inputStyle}" placeholder="Оберіть або введіть підрозділ / адресата" value="Підготовче відділення ДТЕУ" />
       </div>
+      <div style="${rowStyle}">
+        <span style="width:95px;color:#666;font-weight:600;">На підпис:</span>
+        <input id="compose-signer" style="${inputStyle}" placeholder="ПІБ підписанта" />
+        <input id="compose-deadline" type="date" style="border:1px solid #DDD;border-radius:3px;padding:2px 6px;font-size:12px;" title="Дедлайн" />
+      </div>
+      <div style="${rowStyle}">
+        <span style="width:95px;color:#666;font-weight:600;">Вид / Індекс:</span>
+        <select id="compose-type" style="border:none;outline:none;background:transparent;font-size:12.5px;margin-right:10px;">
+          ${DSTU_TYPES.map((t) => `<option value="${t}">${t}</option>`).join('')}
+        </select>
+        <input id="compose-index" style="${inputStyle}" value="04-12/${Math.floor(100 + Math.random() * 899)}-27" />
+      </div>
+      <div style="${rowStyle}">
+        <span style="width:95px;color:#666;font-weight:600;">Заголовок:</span>
+        <input id="compose-title" style="${inputStyle};font-weight:600;" placeholder="Тема документа..." />
+      </div>
+      <div id="compose-attachment-bar" style="padding:6px 14px;font-size:12px;color:#00A65A;display:${state.sedComposeFileName ? 'block' : 'none'};background:#F0FDF4;border-bottom:1px solid #DCFCE7;">
+        📎 Прикріплено: ${escapeHtml(state.sedComposeFileName || '')}
+      </div>
+
+      <!-- Робоче поле тексту документа -->
+      <textarea id="compose-body" style="flex:1;width:100%;min-height:340px;border:none;outline:none;padding:16px;font-size:13.5px;font-family:'Roboto',sans-serif;resize:none;" placeholder="Введіть текст службового документа..."></textarea>
     `;
+  }
 
-    document.getElementById('m5-j-group').addEventListener('change', (e) => {
-      state.selectedGroup = e.target.value;
-      renderJournalMatrix(body);
+  function bindSedComposeEvents(container) {
+    document.getElementById('compose-expand').addEventListener('click', () => {
+      state.sedComposeExpanded = !state.sedComposeExpanded;
+      renderSed(container);
     });
-
-    document.getElementById('btn-m5-add-date').addEventListener('click', () => {
-      const backdrop = document.createElement('div');
-      backdrop.className = 'modal-backdrop';
-      backdrop.innerHTML = `
-        <div class="modal-dialog modal-sm">
-          <div class="modal-header"><h4 class="modal-title">Нова дата заняття</h4><button type="button" class="modal-close">&times;</button></div>
-          <div class="modal-body">
-            <label>Дата заняття (без майбутніх дат)</label>
-            <input id="nd-date" type="date" class="form-control" style="width:100%;margin-bottom:10px;" value="${new Date().toISOString().slice(0, 10)}" />
-            <label>Тема заняття</label>
-            <input id="nd-topic" class="form-control" style="width:100%;" placeholder="Практикум НМТ" />
-          </div>
-          <div class="modal-footer">
-            <button type="button" class="btn btn-default btn-sm modal-cancel">Скасувати</button>
-            <button type="button" class="btn btn-success btn-sm" id="nd-save">Розблокувати стовпець</button>
-          </div>
-        </div>
-      `;
-      document.body.appendChild(backdrop);
-      const close = () => backdrop.remove();
-      backdrop.querySelector('.modal-close').addEventListener('click', close);
-      backdrop.querySelector('.modal-cancel').addEventListener('click', close);
-      backdrop.querySelector('#nd-save').addEventListener('click', () => {
-        const d = backdrop.querySelector('#nd-date').value;
-        if (!window.UXCore.validateDateNotFuture(d)) {
-          window.UXCore.showToast('error', 'Заборона майбутніх дат', 'Дата заняття не може перевищувати сьогоднішню дату.');
-          return;
-        }
-        if (!state.dates.includes(d)) state.dates.push(d);
-        close();
-        renderJournalMatrix(body);
-      });
+    document.getElementById('compose-discard').addEventListener('click', () => {
+      state.sedComposeMode = false;
+      state.sedComposeExpanded = false;
+      renderSed(container);
     });
-
-    body.querySelectorAll('.m5-mark-input').forEach((input) => {
-      window.UXCore.bindInlineAutoSave(
-        input,
-        (val) => {
-          if (!val) return { valid: true };
-          const ok = /^(ПР|Н|Н\/П|Х|\d{1,2})$/i.test(val.trim());
-          return ok ? { valid: true } : { valid: false, error: 'Введіть Пр, Н, Н/П, Х або бал (0–12).' };
-        },
-        async (val) => {
-          const sid = input.getAttribute('data-sid');
-          const d = input.getAttribute('data-date');
-          if (!state.marks[sid]) state.marks[sid] = {};
-          state.marks[sid][d] = val.trim();
-          if (window.db) {
-            await window.db.from('attendance_journal').upsert({ student_id: sid, lesson_date: d, mark_or_status: val.trim() });
-          }
-        }
-      );
+    document.getElementById('compose-file').addEventListener('change', (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      state.sedComposeFileUrl = URL.createObjectURL(f);
+      state.sedComposeFileName = f.name;
+      const bar = document.getElementById('compose-attachment-bar');
+      bar.style.display = 'block';
+      bar.textContent = `📎 Прикріплено: ${f.name}`;
+    });
+    document.getElementById('compose-link').addEventListener('click', () => {
+      const ta = document.getElementById('compose-body');
+      ta.value += '\nhttps://';
+      ta.focus();
+    });
+    document.getElementById('compose-tpl').addEventListener('click', () => {
+      const ta = document.getElementById('compose-body');
+      ta.value += '\n\nЗ повагою,\nСтарший студент-куратор Сектору';
+      ta.focus();
+    });
+    document.getElementById('compose-send').addEventListener('click', () => {
+      const title = document.getElementById('compose-title').value.trim();
+      if (!title) {
+        window.UXCore.showToast('error', 'Не вказано заголовок', 'Заповніть поле «Заголовок (Тема)».');
+        return;
+      }
+      const doc = {
+        id: 'doc-' + Date.now(),
+        reg_index: document.getElementById('compose-index').value.trim(),
+        doc_date: new Date().toISOString().slice(0, 10),
+        doc_type: document.getElementById('compose-type').value,
+        title,
+        recipient: document.getElementById('compose-recipient').value.trim(),
+        signer: document.getElementById('compose-signer').value.trim(),
+        deadline: document.getElementById('compose-deadline').value,
+        status: 'draft',
+        body_text: document.getElementById('compose-body').value,
+        file_url: state.sedComposeFileUrl || '',
+        signed_file_url: '',
+        group_code: ''
+      };
+      state.sedDocs.unshift(doc);
+      state.sedSelectedDocId = doc.id;
+      state.sedComposeMode = false;
+      state.sedComposeExpanded = false;
+      window.UXCore.showToast('success', 'Документ створено', `Збережено картку ${doc.reg_index}.`);
+      renderSed(container);
     });
   }
 
