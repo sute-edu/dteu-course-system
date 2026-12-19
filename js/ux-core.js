@@ -331,3 +331,34 @@ window.UXCore = (function () {
     startLiveClock
   };
 })();
+/* ==========================================================================
+ * Імітація природного відгуку сервера АСУ ЗВО (без спінерів та анімацій)
+ * ========================================================================== */
+(function () {
+  const ORIGINAL_NAVIGATE = window.navigateTo;
+
+  if (typeof ORIGINAL_NAVIGATE === 'function') {
+    window.navigateTo = async function (route, ...args) {
+      const viewport = document.getElementById('module-viewport');
+      document.body.style.cursor = 'wait';
+      if (viewport) {
+        viewport.style.opacity = '0.6';
+        viewport.style.pointerEvents = 'none';
+      }
+
+      // Природна затримка відгуку сервера (220–340 мс)
+      const delay = 220 + Math.floor(Math.random() * 120);
+      await new Promise((resolve) => setTimeout(resolve, delay));
+
+      try {
+        return await ORIGINAL_NAVIGATE.call(this, route, ...args);
+      } finally {
+        document.body.style.cursor = '';
+        if (viewport) {
+          viewport.style.opacity = '1';
+          viewport.style.pointerEvents = '';
+        }
+      }
+    };
+  }
+})();
