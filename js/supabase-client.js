@@ -1,12 +1,10 @@
 /**
  * ============================================================================
  * ІАС «ДТЕУ: Відкритий шлях» — Клієнт бази даних Supabase та менеджер ролей
- * Крок 2: Підключення PostgreSQL + Storage та RBAC-контекст
+ * Пряме підключення до PostgreSQL + Storage (без демо/офлайн режиму)
  * ============================================================================
  */
 
-// Вставте сюди ваш Project URL із налаштувань Supabase:
-// Project Settings -> API -> Project URL
 const SUPABASE_URL = 'https://ordeaqeqnnaitnnjmdof.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_kjsLhQ2aFhPkyKDUvaZD1Q_EoSSZPfe';
 
@@ -65,10 +63,7 @@ window.db = null;
  */
 function initSupabaseClient() {
   try {
-    const isPlaceholderUrl =
-      !SUPABASE_URL || SUPABASE_URL.includes('YOUR_PROJECT_ID');
-
-    if (window.supabase && typeof window.supabase.createClient === 'function' && !isPlaceholderUrl) {
+    if (window.supabase && typeof window.supabase.createClient === 'function') {
       window.db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     } else {
       window.db = null;
@@ -123,11 +118,10 @@ async function checkSupabaseConnection() {
     initSupabaseClient();
   }
 
-  // Якщо URL ще не підставлено — коректно позначаємо червоним без падіння SPA
-  if (!window.db || SUPABASE_URL.includes('YOUR_PROJECT_ID')) {
+  if (!window.db) {
     updateConnectionIndicator(
       'offline',
-      'Вкажіть реальний SUPABASE_URL у файлі js/supabase-client.js'
+      'Бібліотека Supabase не завантажилась або відсутній інтернет.'
     );
     return false;
   }
@@ -136,7 +130,7 @@ async function checkSupabaseConnection() {
     // Легкий запит до таблиці disciplines
     let { error } = await window.db.from('disciplines').select('id').limit(1);
 
-    // Резервна перевірка таблиці curators, якщо disciplines ще не створена
+    // Резервна перевірка таблиці curators
     if (error) {
       const fallback = await window.db.from('curators').select('id').limit(1);
       error = fallback.error;
