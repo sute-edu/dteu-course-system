@@ -598,7 +598,7 @@ window.M1Curators = (function () {
             course: c.course,
             degree: c.degree,
             student_card_no: c.student_card_no,
-            basis: c.basis,
+            basis_type: c.basis,
             order_no: c.order_no,
             order_date: c.order_date || null,
             valid_until: c.valid_until || null,
