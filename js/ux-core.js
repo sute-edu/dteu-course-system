@@ -332,7 +332,7 @@ window.UXCore = (function () {
   };
 })();
 /* ==========================================================================
- * Імітація природного відгуку сервера АСУ ЗВО (без спінерів та анімацій)
+ * Серверна пауза при переході між сторінками (1 секунда, без анімації)
  * ========================================================================== */
 (function () {
   const ORIGINAL_NAVIGATE = window.navigateTo;
@@ -342,13 +342,12 @@ window.UXCore = (function () {
       const viewport = document.getElementById('module-viewport');
       document.body.style.cursor = 'wait';
       if (viewport) {
-        viewport.style.opacity = '0.6';
+        viewport.style.opacity = '0.55';
         viewport.style.pointerEvents = 'none';
       }
 
-      // Природна затримка відгуку сервера (220–340 мс)
-      const delay = 220 + Math.floor(Math.random() * 120);
-      await new Promise((resolve) => setTimeout(resolve, delay));
+      // Фіксована пауза 1000 мс (1 секунда)
+      await new Promise((resolve) => setTimeout(resolve, 1000));
 
       try {
         return await ORIGINAL_NAVIGATE.call(this, route, ...args);
