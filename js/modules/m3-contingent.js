@@ -396,9 +396,6 @@ window.M3Contingent = (function () {
         <div class="box box-primary">
           <div class="box-header">
             <h3 class="box-title">${escapeHtml(s?.full_name || 'Особова справа')} <span class="badge ${stMeta.badge}">${stMeta.label}</span></h3>
-            <button type="button" class="btn btn-primary btn-sm" id="btn-m3-cert" ${s && (s.status === 'studying' || s.status === 'graduated') ? '' : 'disabled'}>
-              <i class="fa-solid fa-file-contract"></i> Сформувати Академічну довідку МОН
-            </button>
           </div>
           <div class="box-body">
             <ul class="nav-tabs" id="m3-student-tabs">
@@ -432,10 +429,6 @@ window.M3Contingent = (function () {
         a.parentElement.classList.add('active');
         renderStudentTabBody(s);
       });
-    });
-
-    document.getElementById('btn-m3-cert')?.addEventListener('click', () => {
-      window.DocGenerators.generateAcademicCertificate(s);
     });
   }
 
@@ -520,84 +513,400 @@ window.M3Contingent = (function () {
   }
 
   async function renderCertificates(container) {
-    await renderPersonalFiles(container);
-  }
-
-  /* ========================================================================
-   * МОДУЛЬ 3.4: АДМІНІСТРУВАННЯ ДЕРЖАВНИХ ГРАНТІВ (до 3 000 грн/міс.)
-   * ======================================================================== */
-  async function renderGrants(container) {
     if (!container) return;
     await ensureDataLoaded();
+    if (!state.issuedCertificates) state.issuedCertificates = [];
+
+    const selectedGroup = state.certGroup || (state.groups[0] ? state.groups[0].code : 'all');
+    const groupStudents = selectedGroup === 'all'
+      ? state.students
+      : state.students.filter((s) => s.group_code === selectedGroup);
+    const activeStudent = state.students.find((s) => s.id === state.certStudentId) || groupStudents[0] || null;
+    const projectGrades = state.certProjectGrades || [];
+    const totalCredits = projectGrades.reduce((sum, g) => sum + (Number(g.credits_ects) || 0), 0);
+    const avgScore = projectGrades.length
+      ? (projectGrades.reduce((sum, g) => sum + (Number(g.total_100) || 0), 0) / projectGrades.length).toFixed(1)
+      : '0.0';
+    const defaultCertNo = state.certRegNo || `АД-ПВ-${new Date().getFullYear()}-${String(state.issuedCertificates.length + 1).padStart(3, '0')}`;
 
     container.innerHTML = `
+      <div class="toolbar">
+        <div class="toolbar-group">
+          <label>Група</label>
+          <select id="cert-group-sel" class="form-control">
+            <option value="all" ${selectedGroup === 'all' ? 'selected' : ''}>Усі групи</option>
+            ${state.groups.map((g) => `<option value="${escapeHtml(g.code)}" ${selectedGroup === g.code ? 'selected' : ''}>${escapeHtml(g.code)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="toolbar-group" style="flex:1;min-width:220px;">
+          <label>Слухач</label>
+          <select id="cert-student-sel" class="form-control" style="width:100%;">
+            ${groupStudents.map((s) => `<option value="${escapeHtml(s.id)}" ${activeStudent && activeStudent.id === s.id ? 'selected' : ''}>${escapeHtml(s.full_name)} (${escapeHtml(s.group_code || '—')})</option>`).join('')}
+          </select>
+        </div>
+        <button type="button" class="btn btn-success" id="btn-cert-build">
+          <i class="fa-solid fa-file-circle-plus"></i> Сформувати проєкт довідки
+        </button>
+      </div>
+
       <div class="box box-primary">
         <div class="box-header">
-          <h3 class="box-title"><i class="fa-solid fa-hand-holding-dollar"></i> Призначення державного гранту (до 3 000 грн/міс.)</h3>
-        </div>
-        <div class="box-body">
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;align-items:end;">
-            <div>
-              <label>Слухач 0 курсу</label>
-              <select id="gr-student" class="form-control" style="width:100%;">
-                ${state.students.map((s) => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.full_name)} (${s.study_form === 'remote' ? 'Дистанційна' : 'Денна'})</option>`).join('')}
-              </select>
-            </div>
-            <div>
-              <label>Категорія</label>
-              <select id="gr-cat" class="form-control" style="width:100%;">
-                ${Object.entries(GRANT_CATEGORIES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}
-              </select>
-            </div>
-            <div><label>Сума гранту (грн/міс.)</label><input id="gr-amount" type="number" max="3000" min="0" value="3000" class="form-control" style="width:100%;" /></div>
-            <div><label>Тривалість (міс., 3–6)</label><input id="gr-months" type="number" min="3" max="6" value="5" class="form-control" style="width:100%;" /></div>
-            <div><label>Повна вартість курсу (грн)</label><input id="gr-tuition" type="number" min="0" value="15000" class="form-control" style="width:100%;" /></div>
-            <button type="button" class="btn btn-success" id="btn-gr-calc-save">Перевірити та призначити</button>
+          <h3 class="box-title"><i class="fa-solid fa-file-contract"></i> Проєкт академічної довідки</h3>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <label style="margin:0;">Реєстр. №:</label>
+            <input id="cert-reg-no" class="form-control" style="width:160px;height:28px;" value="${escapeHtml(defaultCertNo)}" />
+            <button type="button" class="btn btn-warning btn-sm" id="btn-cert-save" ${projectGrades.length === 0 ? 'disabled' : ''}>
+              <i class="fa-solid fa-floppy-disk"></i> Зберегти та присвоїти номер
+            </button>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-cert-print" ${!activeStudent ? 'disabled' : ''}>
+              <i class="fa-solid fa-qrcode"></i> Друк / Експорт PDF з QR-кодом
+            </button>
           </div>
-          <div id="gr-preview-result" style="margin-top:12px;"></div>
+        </div>
+        <div class="box-body" style="padding:8px;">
+          <table class="table table-bordered" style="font-size:12px;">
+            <thead>
+              <tr>
+                <th style="width:40px;text-align:center;">№</th>
+                <th>Освітній компонент</th>
+                <th style="width:110px;text-align:center;">Кредити ЄКТС</th>
+                <th style="width:110px;text-align:center;">Бал (100)</th>
+                <th style="width:90px;text-align:center;">ЄКТС</th>
+                <th style="width:110px;text-align:center;">Бал НМТ</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${projectGrades.length === 0
+                ? '<tr><td colspan="6" style="text-align:center;color:#777;padding:18px;">Оберіть групу та слухача і натисніть «Сформувати проєкт довідки».</td></tr>'
+                : projectGrades.map((g, i) => `
+                  <tr>
+                    <td style="text-align:center;">${i + 1}</td>
+                    <td><strong>${escapeHtml(g.discipline_name)}</strong></td>
+                    <td style="text-align:center;">${g.credits_ects}</td>
+                    <td style="text-align:center;">${g.total_100}</td>
+                    <td style="text-align:center;"><strong>${escapeHtml(g.ects_grade)}</strong></td>
+                    <td style="text-align:center;">${g.nmt_200 ?? '—'}</td>
+                  </tr>
+                `).join('')}
+            </tbody>
+            <tfoot>
+              <tr style="background:#F4F6F9;font-weight:700;">
+                <td colspan="2" style="text-align:right;">Підсумок:</td>
+                <td style="text-align:center;">${totalCredits}</td>
+                <td style="text-align:center;">Сер.: ${avgScore}</td>
+                <td colspan="2"></td>
+              </tr>
+            </tfoot>
+          </table>
         </div>
       </div>
 
       <div class="box box-success">
-        <div class="box-header"><h3 class="box-title">Реєстр грантоотримувачів для бухгалтерії ДТЕУ (${state.grants.length})</h3></div>
+        <div class="box-header">
+          <h3 class="box-title"><i class="fa-solid fa-book"></i> Журнал виданих академічних довідок (${state.issuedCertificates.length})</h3>
+        </div>
         <div class="box-body" style="padding:8px;">
           <table class="table table-bordered" style="font-size:12px;">
-            <thead><tr><th>ПІБ</th><th>РНОКПП</th><th>Категорія</th><th>Грант (грн/міс × міс)</th><th>Доплата слухача</th><th>Статус покриття</th></tr></thead>
+            <thead>
+              <tr>
+                <th>№ довідки</th>
+                <th>Дата видачі</th>
+                <th>ПІБ слухача</th>
+                <th>Група</th>
+                <th style="text-align:center;">Кредити ЄКТС</th>
+                <th style="text-align:center;">Середній бал</th>
+                <th style="width:140px;text-align:center;">Дія</th>
+              </tr>
+            </thead>
             <tbody>
-              ${state.grants.map((g) => {
-                const st = state.students.find((x) => x.id === g.student_id);
-                const cov = g.monthly_amount * g.months_count;
-                const due = Math.max(0, g.total_tuition - cov);
-                return `
+              ${state.issuedCertificates.length === 0
+                ? '<tr><td colspan="7" style="text-align:center;color:#777;padding:14px;">Журнал виданих довідок порожній.</td></tr>'
+                : state.issuedCertificates.map((c) => `
                   <tr>
-                    <td><strong>${escapeHtml(st ? st.full_name : g.student_id)}</strong></td>
-                    <td>${escapeHtml(g.rnokpp)}</td>
-                    <td>${escapeHtml(GRANT_CATEGORIES[g.category] || g.category)}</td>
-                    <td>${g.monthly_amount} × ${g.months_count} = ${cov} грн</td>
-                    <td><strong>${due} грн</strong></td>
-                    <td>${due === 0 ? '<span class="badge badge-success">Навчання безоплатне (100% покриття грантом)</span>' : `<span class="badge badge-warning">Часткове покриття (доплата ${due} грн)</span>`}</td>
-                  </tr>`;
-              }).join('')}
+                    <td><strong>${escapeHtml(c.reg_no)}</strong></td>
+                    <td>${formatDateUA(c.issued_at)}</td>
+                    <td>${escapeHtml(c.student_name)}</td>
+                    <td>${escapeHtml(c.group_code || '—')}</td>
+                    <td style="text-align:center;">${c.total_credits}</td>
+                    <td style="text-align:center;">${c.avg_score}</td>
+                    <td style="text-align:center;">
+                      <button type="button" class="btn btn-primary btn-sm btn-cert-reprint" data-id="${escapeHtml(c.id)}">
+                        <i class="fa-solid fa-print"></i> Повторний друк
+                      </button>
+                    </td>
+                  </tr>
+                `).join('')}
             </tbody>
           </table>
         </div>
       </div>
     `;
 
-    document.getElementById('btn-gr-calc-save').addEventListener('click', () => {
-      const sid = document.getElementById('gr-student').value;
-      const st = state.students.find((x) => x.id === sid);
-      const cat = document.getElementById('gr-cat').value;
-      const amount = Math.min(3000, Number(document.getElementById('gr-amount').value) || 0);
-      const months = Math.max(3, Math.min(6, Number(document.getElementById('gr-months').value) || 3));
-      const tuition = Number(document.getElementById('gr-tuition').value) || 0;
+    document.getElementById('cert-group-sel').addEventListener('change', (e) => {
+      state.certGroup = e.target.value;
+      state.certStudentId = null;
+      state.certProjectGrades = [];
+      renderCertificates(container);
+    });
 
-      // 1. Блокування дистанційної форми
+    document.getElementById('cert-student-sel').addEventListener('change', (e) => {
+      state.certStudentId = e.target.value;
+      state.certProjectGrades = [];
+      renderCertificates(container);
+    });
+
+    document.getElementById('btn-cert-build').addEventListener('click', () => {
+      if (!activeStudent) {
+        window.UXCore.showToast('warning', 'Оберіть слухача', 'У вибраній групі немає слухачів.');
+        return;
+      }
+      state.certProjectGrades = [
+        { discipline_name: 'Українська мова (підготовка до НМТ)', credits_ects: 5, total_100: 86, ects_grade: 'B', nmt_200: 165 },
+        { discipline_name: 'Математика (підготовка до НМТ)', credits_ects: 5, total_100: 78, ects_grade: 'C', nmt_200: 145 },
+        { discipline_name: 'Історія України (підготовка до НМТ)', credits_ects: 4, total_100: 91, ects_grade: 'A', nmt_200: 178 },
+        { discipline_name: activeStudent.fourth_subject || 'Іноземна мова', credits_ects: 4, total_100: 84, ects_grade: 'B', nmt_200: 160 }
+      ];
+      state.certRegNo = `АД-ПВ-${new Date().getFullYear()}-${String(state.issuedCertificates.length + 1).padStart(3, '0')}`;
+      renderCertificates(container);
+    });
+
+    document.getElementById('btn-cert-save').addEventListener('click', () => {
+      if (!activeStudent || projectGrades.length === 0) return;
+      const regNo = document.getElementById('cert-reg-no').value.trim() || defaultCertNo;
+      state.issuedCertificates.unshift({
+        id: 'cert-' + Date.now(),
+        reg_no: regNo,
+        issued_at: new Date().toISOString().slice(0, 10),
+        student_id: activeStudent.id,
+        student_name: activeStudent.full_name,
+        group_code: activeStudent.group_code,
+        total_credits: totalCredits,
+        avg_score: avgScore,
+        grades: [...projectGrades]
+      });
+      window.UXCore.showToast('success', 'Довідку збережено', `Зареєстровано у журналі під № ${regNo}.`);
+      renderCertificates(container);
+    });
+
+    document.getElementById('btn-cert-print').addEventListener('click', () => {
+      if (!activeStudent) return;
+      window.DocGenerators.generateAcademicCertificate(activeStudent, projectGrades.length ? projectGrades : undefined);
+    });
+
+    container.querySelectorAll('.btn-cert-reprint').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const rec = state.issuedCertificates.find((c) => c.id === btn.getAttribute('data-id'));
+        if (!rec) return;
+        const st = state.students.find((s) => s.id === rec.student_id) || { id: rec.student_id, full_name: rec.student_name, group_code: rec.group_code };
+        window.DocGenerators.generateAcademicCertificate(st, rec.grades);
+      });
+    });
+  }
+
+  /* ========================================================================
+   * ДЕРЖАВНИЙ ГРАНТ (СТРОГИЙ ТАБЛИЧНО-ДОКУМЕНТНИЙ СТИЛЬ 1С)
+   * ======================================================================== */
+  async function renderGrants(container) {
+    if (!container) return;
+    await ensureDataLoaded();
+
+    const filterGroup = state.grantFilterGroup || 'all';
+    const filterStatus = state.grantFilterStatus || 'all';
+
+    const filtered = state.grants.filter((g) => {
+      const st = state.students.find((x) => x.id === g.student_id);
+      if (filterGroup !== 'all' && (!st || st.group_code !== filterGroup)) return false;
+      if (filterStatus !== 'all' && g.status !== filterStatus) return false;
+      return true;
+    });
+
+    const sumCoverage = filtered.reduce((acc, g) => acc + ((Number(g.monthly_amount) || 0) * (Number(g.months_count) || 0)), 0);
+    const sumDue = filtered.reduce((acc, g) => acc + (Number(g.student_balance_due) || 0), 0);
+
+    container.innerHTML = `
+      <div class="toolbar">
+        <button type="button" class="btn btn-success btn-sm" id="btn-gr-new-doc">
+          <i class="fa-solid fa-plus"></i> Нове призначення гранту
+        </button>
+        <div class="toolbar-group">
+          <label>Група</label>
+          <select id="gr-f-group" class="form-control">
+            <option value="all" ${filterGroup === 'all' ? 'selected' : ''}>Усі групи</option>
+            ${state.groups.map((g) => `<option value="${escapeHtml(g.code)}" ${filterGroup === g.code ? 'selected' : ''}>${escapeHtml(g.code)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="toolbar-group">
+          <label>Статус</label>
+          <select id="gr-f-status" class="form-control">
+            <option value="all" ${filterStatus === 'all' ? 'selected' : ''}>Усі статуси</option>
+            <option value="approved" ${filterStatus === 'approved' ? 'selected' : ''}>Затверджено</option>
+            <option value="pending" ${filterStatus === 'pending' ? 'selected' : ''}>На перевірці</option>
+          </select>
+        </div>
+        <button type="button" class="btn btn-default btn-sm" id="btn-gr-act" style="margin-left:auto;">
+          <i class="fa-solid fa-file-invoice-dollar"></i> Сформувати акт звірки для бухгалтерії
+        </button>
+      </div>
+
+      <div class="box box-primary">
+        <div class="box-header">
+          <h3 class="box-title"><i class="fa-solid fa-hand-holding-dollar"></i> Бухгалтерський реєстр державних грантів (${filtered.length})</h3>
+        </div>
+        <div class="box-body" style="padding:8px;">
+          <table class="table table-bordered" style="font-size:12px;">
+            <thead>
+              <tr>
+                <th style="width:36px;text-align:center;">№</th>
+                <th>ПІБ слухача / Група</th>
+                <th>РНОКПП</th>
+                <th>Категорія</th>
+                <th style="text-align:center;">Грант / міс.</th>
+                <th style="text-align:center;">Міс.</th>
+                <th style="text-align:right;">Нараховано (грн)</th>
+                <th style="text-align:right;">Доплата слухача</th>
+                <th>Статус покриття</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${filtered.length === 0
+                ? '<tr><td colspan="9" style="text-align:center;color:#777;padding:16px;">Записів не знайдено. Натисніть «+ Нове призначення гранту».</td></tr>'
+                : filtered.map((g, i) => {
+                  const st = state.students.find((x) => x.id === g.student_id);
+                  const cov = (Number(g.monthly_amount) || 0) * (Number(g.months_count) || 0);
+                  const due = Math.max(0, (Number(g.total_tuition) || 0) - cov);
+                  return `
+                    <tr>
+                      <td style="text-align:center;">${i + 1}</td>
+                      <td><strong>${escapeHtml(st ? st.full_name : g.student_id)}</strong><div style="font-size:10.5px;color:#666;">${escapeHtml(st ? st.group_code : '—')}</div></td>
+                      <td>${escapeHtml(g.rnokpp)}</td>
+                      <td>${escapeHtml(GRANT_CATEGORIES[g.category] || g.category)}</td>
+                      <td style="text-align:center;">${g.monthly_amount}</td>
+                      <td style="text-align:center;">${g.months_count}</td>
+                      <td style="text-align:right;"><strong>${cov.toFixed(2)}</strong></td>
+                      <td style="text-align:right;"><strong>${due.toFixed(2)}</strong></td>
+                      <td>${due === 0 ? '<span class="badge badge-success">100% покриття</span>' : `<span class="badge badge-warning">Доплата ${due} грн</span>`}</td>
+                    </tr>`;
+                }).join('')}
+            </tbody>
+            <tfoot>
+              <tr style="background:#F4F6F9;font-weight:700;">
+                <td colspan="6" style="text-align:right;">Разом за реєстром:</td>
+                <td style="text-align:right;">${sumCoverage.toFixed(2)} грн</td>
+                <td style="text-align:right;">${sumDue.toFixed(2)} грн</td>
+                <td></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('gr-f-group').addEventListener('change', (e) => {
+      state.grantFilterGroup = e.target.value;
+      renderGrants(container);
+    });
+    document.getElementById('gr-f-status').addEventListener('change', (e) => {
+      state.grantFilterStatus = e.target.value;
+      renderGrants(container);
+    });
+
+    document.getElementById('btn-gr-act').addEventListener('click', () => {
+      const csv = '\ufeff№;ПІБ;РНОКПП;Категорія;Нараховано грн;Доплата грн\n' +
+        filtered.map((g, i) => {
+          const st = state.students.find((x) => x.id === g.student_id);
+          const cov = (Number(g.monthly_amount) || 0) * (Number(g.months_count) || 0);
+          return `${i + 1};"${st ? st.full_name : g.student_id}";${g.rnokpp};"${GRANT_CATEGORIES[g.category] || g.category}";${cov};${g.student_balance_due || 0}`;
+        }).join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+      a.download = `akt_zvirky_grant_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      window.UXCore.showToast('success', 'Акт звірки сформовано', 'Файл CSV завантажено для бухгалтерії ДТЕУ.');
+    });
+
+    document.getElementById('btn-gr-new-doc').addEventListener('click', () => openGrantDocumentModal(() => renderGrants(container)));
+  }
+
+  function openGrantDocumentModal(onSaved) {
+    const backdrop = document.createElement('div');
+    backdrop.className = 'modal-backdrop';
+    backdrop.innerHTML = `
+      <div class="modal-dialog" style="max-width:680px;">
+        <div class="modal-header">
+          <h4 class="modal-title"><i class="fa-solid fa-file-signature"></i> Документ: Призначення державного гранту</h4>
+          <button type="button" class="modal-close">&times;</button>
+        </div>
+        <div class="modal-body">
+          <div style="font-weight:700;color:#2C3E50;margin-bottom:8px;">1. Підстава та претендент</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">
+            <div>
+              <label>Слухач денної форми *</label>
+              <select id="gm-student" class="form-control" style="width:100%;">
+                ${state.students.map((s) => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.full_name)} (${s.study_form === 'remote' ? 'Дистанційна' : 'Денна'})</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label>Пільгова категорія *</label>
+              <select id="gm-cat" class="form-control" style="width:100%;">
+                ${Object.entries(GRANT_CATEGORIES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}
+              </select>
+            </div>
+            <div style="grid-column:1 / -1;">
+              <label>Рапорт / наказ командування (для військовослужбовців)</label>
+              <input id="gm-file" type="file" class="form-control" style="width:100%;padding-top:5px;" accept=".pdf,.jpg,.jpeg,.png" />
+            </div>
+          </div>
+
+          <div style="font-weight:700;color:#2C3E50;margin-bottom:8px;">2. Розрахунок покриття вартості навчання</div>
+          <div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:10px;margin-bottom:10px;">
+            <div><label>Сума гранту (до 3000 грн/міс.)</label><input id="gm-amount" type="number" max="3000" min="0" value="3000" class="form-control" style="width:100%;" /></div>
+            <div><label>Термін (3–6 міс.)</label><input id="gm-months" type="number" min="3" max="6" value="5" class="form-control" style="width:100%;" /></div>
+            <div><label>Повна вартість курсу (грн)</label><input id="gm-tuition" type="number" min="0" value="15000" class="form-control" style="width:100%;" /></div>
+          </div>
+          <div id="gm-saldo-box" style="padding:10px;border:1px solid #D2D6DE;border-radius:3px;background:#F4F6F9;font-weight:600;"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-default btn-sm modal-cancel">Скасувати</button>
+          <button type="button" class="btn btn-success btn-sm" id="gm-save">Провести та призначити грант</button>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(backdrop);
+    const close = () => backdrop.remove();
+    backdrop.querySelector('.modal-close').addEventListener('click', close);
+    backdrop.querySelector('.modal-cancel').addEventListener('click', close);
+
+    const calcSaldo = () => {
+      const a = Math.min(3000, Number(backdrop.querySelector('#gm-amount').value) || 0);
+      const m = Math.max(3, Math.min(6, Number(backdrop.querySelector('#gm-months').value) || 3));
+      const t = Number(backdrop.querySelector('#gm-tuition').value) || 0;
+      const cov = a * m;
+      const due = Math.max(0, t - cov);
+      backdrop.querySelector('#gm-saldo-box').innerHTML = due === 0
+        ? `<span style="color:#00A65A;">✓ Покриття грантом: ${cov} грн — Навчання безоплатне (100% покриття)</span>`
+        : `<span style="color:#C87F0A;">Покриття грантом: ${cov} грн | Сума доплати слухача: <strong>${due} грн</strong></span>`;
+    };
+    ['#gm-amount', '#gm-months', '#gm-tuition'].forEach((id) => backdrop.querySelector(id).addEventListener('input', calcSaldo));
+    calcSaldo();
+
+    backdrop.querySelector('#gm-save').addEventListener('click', () => {
+      const sid = backdrop.querySelector('#gm-student').value;
+      const st = state.students.find((x) => x.id === sid);
+      const cat = backdrop.querySelector('#gm-cat').value;
+      const amount = Math.min(3000, Number(backdrop.querySelector('#gm-amount').value) || 0);
+      const months = Math.max(3, Math.min(6, Number(backdrop.querySelector('#gm-months').value) || 3));
+      const tuition = Number(backdrop.querySelector('#gm-tuition').value) || 0;
+      const hasFile = backdrop.querySelector('#gm-file').files.length > 0;
+
       if (st && st.study_form === 'remote') {
         window.UXCore.showToast('error', 'Відмова у призначенні гранту', 'Державний грант надається виключно слухачам денної форми навчання!');
         return;
       }
-      // 2. Контроль одноразовості за РНОКПП
+      if (cat === 'military_active' && !hasFile) {
+        window.UXCore.showToast('error', 'Немає підтвердження', 'Для чинних військовослужбовців обов’язково завантажте рапорт або наказ командування.');
+        return;
+      }
       if (st && state.grants.some((g) => g.rnokpp === st.rnokpp)) {
         window.UXCore.showToast('error', 'Повторний грант заборонено', `РНОКПП ${st.rnokpp} вже є у реєстрі грантоотримувачів.`);
         return;
@@ -606,11 +915,12 @@ window.M3Contingent = (function () {
       const cov = amount * months;
       const due = Math.max(0, tuition - cov);
       state.grants.push({
-        id: 'g-' + Date.now(), student_id: sid, rnokpp: st.rnokpp, category: cat,
+        id: 'g-' + Date.now(), student_id: sid, rnokpp: st ? st.rnokpp : '', category: cat,
         monthly_amount: amount, months_count: months, total_tuition: tuition, student_balance_due: due, status: 'approved'
       });
-      window.UXCore.showToast('success', 'Грант призначено', due === 0 ? 'Навчання безоплатне (100% покриття грантом).' : `Доплата слухача: ${due} грн.`);
-      renderGrants(container);
+      window.UXCore.showToast('success', 'Грант проведено', due === 0 ? 'Навчання безоплатне (100% покриття).' : `Доплата слухача: ${due} грн.`);
+      close();
+      if (typeof onSaved === 'function') onSaved();
     });
   }
 
