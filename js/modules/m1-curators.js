@@ -586,10 +586,32 @@ window.M1Curators = (function () {
       </div>
     `;
 
-    document.getElementById('btn-save-curator-groups').addEventListener('click', () => {
+    document.getElementById('btn-save-curator-groups').addEventListener('click', async () => {
       const selected = Array.from(content.querySelectorAll('.m1-grp-check:checked')).map((el) => el.value);
+      if (!window.db || c.isNew) {
+        window.UXCore.showToast('warning', 'Увага', 'Спершу збережіть загальні дані куратора.');
+        return;
+      }
+
+      const { error } = await window.db
+        .from('curators')
+        .update({ assigned_groups: selected })
+        .eq('id', c.id);
+
+      if (error) {
+        window.UXCore.showToast('error', 'Помилка збереження', error.message);
+        return;
+      }
+
+      // Синхронізація куратора в таблиці groups
+      for (const g of state.groups) {
+        if (selected.includes(g.code)) {
+          await window.db.from('groups').update({ curator_id: c.id, curator_name: c.full_name }).eq('id', g.id);
+        }
+      }
+
       c.assigned_groups = selected;
-      window.UXCore.showToast('success', 'Групи оновлено', `Закріплено за куратором: ${selected.join(', ') || 'немає'}`);
+      window.UXCore.showToast('success', 'Збережено в БД', `Закріплено за куратором: ${selected.join(', ') || 'немає'}`);
     });
   }
 
